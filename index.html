@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smartys IPTV</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div id="app" class="screen">
+        <!-- Pairing -->
+        <section id="view-pairing" class="view">
+            <div class="brand">Smartys IPTV</div>
+            <div class="subtitle">Player freischalten</div>
+            <div class="card">
+                <div class="card-label">Deine Player-ID</div>
+                <div id="player-id" class="card-value id">…</div>
+                <div class="card-label">Dein Passwort</div>
+                <div id="pairing-pw" class="card-value pw">…</div>
+            </div>
+            <ol class="steps">
+                <li>Gehe auf <b>panel.smartys.tech</b></li>
+                <li>Melde dich mit Player-ID und Passwort an</li>
+                <li>Hinterlege dort deine Playlist — dann hier „Prüfen“</li>
+            </ol>
+            <button id="btn-pair" class="btn-primary">Prüfen — Playlist laden</button>
+            <div id="pair-msg" class="msg"></div>
+        </section>
+
+        <!-- Lade -->
+        <section id="view-loading" class="view hidden">
+            <div class="spinner"></div>
+            <div class="msg">Lade Kanäle…</div>
+        </section>
+
+        <!-- Kanalliste -->
+        <section id="view-channels" class="view hidden">
+            <div class="topbar">
+                <div class="topbar-title">Smartys IPTV</div>
+                <button id="btn-logout" class="btn-ghost">Abmelden</button>
+            </div>
+            <div class="columns">
+                <div id="categories" class="sidebar"></div>
+                <div id="channels" class="channellist"></div>
+            </div>
+        </section>
+
+        <!-- Player -->
+        <section id="view-player" class="view hidden">
+            <video id="video" class="video" controls autoplay></video>
+            <div class="player-topbar">
+                <button id="btn-back" class="btn-ghost">← Zurück</button>
+                <div id="player-title" class="player-title"></div>
+            </div>
+        </section>
+    </div>
+
+    <script src="js/hls.min.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
