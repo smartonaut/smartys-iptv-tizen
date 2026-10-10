@@ -2,3 +2,12 @@
 *.log
 node_modules/
 .temp/
+
+# Tizen signing + build artifacts (sensitive — NEVER commit)
+*.p12
+*.pwd
+certpw.txt
+author-signature.xml
+signature1.xml
+*.wgt
+.manifest.tmp
