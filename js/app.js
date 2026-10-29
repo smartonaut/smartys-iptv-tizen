@@ -20,45 +20,25 @@ var state = {
     hls: null,
 };
 
-/* ---------- Helpers: Player-ID + Pairing-Passwort (wie Android) ---------- */
+/* ---------- Identität: stabile Player-ID (js/identity.js, PLAYER-IDENTITY.md) ---------- */
 
-function randomBytes(n) {
-    var b = new Uint8Array(n);
-    if (window.crypto && crypto.getRandomValues) {
-        crypto.getRandomValues(b);
-    } else {
-        for (var i = 0; i < n; i++) b[i] = Math.floor(Math.random() * 256);
-    }
-    return b;
-}
-
-function genPlayerId() {
-    var b = randomBytes(6);
-    b[0] = (b[0] & 0xFE) | 0x02; // lokal-admin-Bit
-    var parts = [];
-    for (var i = 0; i < 6; i++) {
-        parts.push(("0" + b[i].toString(16).toUpperCase()).slice(-2));
-    }
-    return parts.join(":");
-}
-
-function genPairingPw() {
-    var CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-    var b = randomBytes(12);
-    var out = "";
-    for (var i = 0; i < 12; i++) {
-        out += CHARS[((b[i] % CHARS.length) + CHARS.length) % CHARS.length];
-    }
-    return out;
-}
+/* Ermittelt die Identität EINMAL pro App-Start. Die Plattform-APIs
+ * (DUID etc.) sind asynchron — ohne Guard könnten zwei parallele
+ * Initialisierungen zwei verschiedene IDs erzeugen. Alle Aufrufer
+ * teilen sich dasselbe Promise. */
+var identityPromise = null;
 
 function ensureIdentity() {
-    var id = localStorage.getItem("player_id");
-    var pw = localStorage.getItem("pairing_pw");
-    if (!id) { id = genPlayerId(); localStorage.setItem("player_id", id); }
-    if (!pw) { pw = genPairingPw(); localStorage.setItem("pairing_pw", pw); }
-    state.playerId = id;
-    state.pairingPw = pw;
+    if (!identityPromise) {
+        identityPromise = SmartysIdentity.resolveIdentity({
+            get: function (k) { return localStorage.getItem(k); },
+            set: function (k, v) { localStorage.setItem(k, v); }
+        }).then(function (res) {
+            state.playerId = res.playerId;
+            state.pairingPw = res.pairingPw;
+        });
+    }
+    return identityPromise;
 }
 
 /* ---------- View-Wechsel ---------- */
@@ -154,6 +134,11 @@ function xtreamGet(provider, action, extra) {
 /* ---------- Flow ---------- */
 
 function doPair() {
+    // Identität kann (Neuinstallation) noch asynchron in Ermittlung sein
+    ensureIdentity().then(_doPair);
+}
+
+function _doPair() {
     setMsg("Verbinde mit panel.smartys.tech…");
     show("view-loading");
     pair()
@@ -275,9 +260,13 @@ function playChannel(ch) {
 /* ---------- Init ---------- */
 
 function init() {
-    ensureIdentity();
-    document.getElementById("player-id").textContent = state.playerId;
-    document.getElementById("pairing-pw").textContent = state.pairingPw;
+    // Identität EINMAL asynchron ermitteln (Plattform-APIs, Spiegel) und
+    // erst danach die Pairing-Anzeige füllen. Button-Klicks warten über
+    // ensureIdentity() ebenfalls, bis die ID feststeht.
+    ensureIdentity().then(function () {
+        document.getElementById("player-id").textContent = state.playerId;
+        document.getElementById("pairing-pw").textContent = state.pairingPw;
+    });
 
     document.getElementById("btn-pair").onclick = doPair;
 
