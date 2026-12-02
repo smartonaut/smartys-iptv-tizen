@@ -7,6 +7,7 @@ html, body {
     color: #E8EEFC;
     font-family: "Helvetica Neue", Arial, sans-serif;
     overflow: hidden;
+    font-size: 20px;
 }
 
 .screen { width: 100%; height: 100%; }
@@ -20,8 +21,37 @@ html, body {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 48px;
+    /* webOS: 48px rundherum waren auf 1920px rund 3 cm schwarzer Rand auf
+       allen vier Seiten. Overscan-Schutz braucht nur wenige Pixel. */
+    padding: 12px 24px;
+    position: relative;
 }
+
+/* ---------- Buttons ---------- */
+.btn-primary {
+    background: #FFC94D;
+    color: #0B0E14;
+    font-size: 22px;
+    font-weight: bold;
+    padding: 16px 44px;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+}
+.btn-primary.small { font-size: 17px; padding: 12px 28px; }
+.btn-primary:focus { outline: 3px solid #fff; }
+
+.btn-ghost {
+    background: transparent;
+    color: #8FA3C8;
+    font-size: 18px;
+    padding: 10px 18px;
+    border: 1px solid #232C42;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.btn-ghost:focus { outline: 3px solid #fff; }
+.btn-ghost.danger { color: #FF6B6B; border-color: #664444; }
 
 /* ---------- Pairing ---------- */
 .brand {
@@ -54,19 +84,6 @@ html, body {
 }
 .steps b { color: #E8EEFC; }
 
-.btn-primary {
-    margin-top: 28px;
-    background: #FFC94D;
-    color: #0B0E14;
-    font-size: 22px;
-    font-weight: bold;
-    padding: 16px 44px;
-    border: none;
-    border-radius: 10px;
-    cursor: pointer;
-}
-.btn-primary:focus { outline: 3px solid #fff; }
-
 .msg { color: #8FA3C8; font-size: 18px; margin-top: 18px; text-align: center; }
 .msg.error { color: #FF6B6B; }
 .msg.ok { color: #6FCF9F; }
@@ -80,27 +97,77 @@ html, body {
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---------- Kanalliste ---------- */
+/* ---------- PIN-Gate ---------- */
+.pin-lock { font-size: 44px; }
+.pin-title { color: #E8EEFC; font-size: 26px; font-weight: bold; margin-top: 12px; }
+.pin-dots { display: flex; gap: 14px; margin: 20px 0 6px; }
+.dot { width: 16px; height: 16px; border-radius: 50%; background: #232C42; }
+.dot.filled { background: #FFC94D; }
+.pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 20px; }
+.pin-key {
+    width: 130px; height: 64px;
+    background: #141A2A; color: #E8EEFC;
+    font-size: 22px; font-weight: bold;
+    border: none; border-radius: 12px; cursor: pointer;
+}
+.pin-key:focus { outline: 3px solid #FFC94D; }
+
+/* ---------- Profile ---------- */
+.profile-title { color: #E8EEFC; font-size: 36px; font-weight: bold; }
+.profile-sub { color: #6B7A99; font-size: 16px; margin-top: 6px; }
+.profile-grid { display: flex; gap: 28px; margin-top: 40px; flex-wrap: wrap; justify-content: center; }
+.profile-card { cursor: pointer; text-align: center; }
+.profile-avatar {
+    width: 130px; height: 130px;
+    border-radius: 26px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 50px; font-weight: bold; color: #0B0E14;
+}
+.profile-avatar.add { background: #11172A; color: #8FA3C8; border: 1px solid #232C42; }
+.profile-name { color: #E8EEFC; font-size: 17px; font-weight: bold; margin-top: 10px; }
+
+/* ---------- Topbar + Tabs ---------- */
 .topbar {
     width: 100%;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 20px 32px;
+    padding: 14px 32px;
     background: #11172A;
+    gap: 20px;
 }
-.topbar-title { color: #FFC94D; font-size: 26px; font-weight: bold; }
+.topbar-title { color: #FFC94D; font-size: 24px; font-weight: bold; white-space: nowrap; }
+.topbar-right { display: flex; gap: 10px; }
 
-.btn-ghost {
+.tabs { display: flex; gap: 8px; flex: 1; justify-content: center; }
+.tab {
     background: transparent;
     color: #8FA3C8;
     font-size: 18px;
-    padding: 10px 18px;
-    border: 1px solid #232C42;
+    padding: 10px 22px;
+    border: none;
     border-radius: 8px;
     cursor: pointer;
+    white-space: nowrap;
 }
-.btn-ghost:focus { outline: 3px solid #fff; }
+.tab.active { background: #0A0D16; color: #FFC94D; font-weight: bold; }
+.tab:focus { outline: 3px solid #FFC94D; }
+
+/* ---------- Panes ---------- */
+.pane { flex: 1; width: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.pane-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 32px; gap: 20px;
+}
+.pane-title { color: #E8EEFC; font-size: 24px; font-weight: bold; }
+.pane-sub { color: #6B7A99; font-size: 13px; }
+
+.search {
+    background: #0B0E14; color: #E8EEFC;
+    border: 1px solid #232C42; border-radius: 8px;
+    font-size: 16px; padding: 12px 18px; width: 340px;
+}
+.search:focus { outline: 2px solid #FFC94D; }
 
 .columns { display: flex; flex: 1; width: 100%; overflow: hidden; }
 
@@ -109,10 +176,11 @@ html, body {
     background: #11172A;
     overflow-y: auto;
     padding: 12px 0;
+    flex-shrink: 0;
 }
 .sidebar .cat {
-    padding: 16px 24px;
-    font-size: 19px;
+    padding: 14px 24px;
+    font-size: 18px;
     color: #8FA3C8;
     cursor: pointer;
 }
@@ -121,16 +189,161 @@ html, body {
     font-weight: bold;
     border-left: 4px solid #FFC94D;
 }
+.sidebar .cat:focus { outline: 2px solid #FFC94D; }
 
-.channellist { flex: 1; overflow-y: auto; padding: 12px 24px; }
+.channellist { flex: 1; overflow-y: auto; padding: 12px 24px; position: relative; }
+.chans-virt { position: relative; display: block; width: 100%; }
 .channellist .ch {
     padding: 14px 18px;
-    font-size: 19px;
-    color: #E8EEFC;
     cursor: pointer;
     border-radius: 8px;
+    height: 74px;           /* fixe Zeilenhoehe, Voraussetzung der Virtualisierung */
+    overflow: hidden;
 }
 .channellist .ch:hover { background: #1A2238; }
+.channellist .ch:focus { outline: 2px solid #FFC94D; }
+.ch-name { color: #E8EEFC; font-size: 19px; }
+.ch-epg { color: #55648A; font-size: 14px; margin-top: 3px; }
+.epg-now { color: #FFC94D; }
+.epg-next { color: #55648A; }
+
+/* ---------- Grid (VOD) ---------- */
+.grid {
+    flex: 1; overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 16px;
+    padding: 16px 24px;
+    align-content: start;
+    position: relative;
+}
+/* v1.3.0: virtualisiertes Gitter - die Items liegen absolut in einem
+   Behaelter mit voller Hoehe; das CSS-Grid oben gilt nur noch fuer den
+   (einen) Wrapper. Position/Breite/Hoehe kommen inline aus renderGridVirt. */
+.grid-virt { position: relative; display: block; width: 100%; }
+.grid-item { cursor: pointer; }
+.grid-item:focus { outline: 3px solid #FFC94D; }
+.poster {
+    position: relative;
+    /* 1.5.8: webOS-Chromium (<88) kennt aspect-ratio NICHT - das Poster
+       kollabierte auf Hoehe 0, Fokus und Tap landeten im Nichts
+       ("auf einem cover ... keine focus oder kann nicht bedienen").
+       padding-Trick statt aspect-ratio, Kinder absolut. */
+    height: 0;
+    padding-bottom: 150%;
+    background: #141A2A;
+    border-radius: 8px;
+    overflow: hidden;
+}
+.poster img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.poster-empty {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 44px; color: #55648A;
+}
+.rating {
+    position: absolute; top: 6px; right: 6px;
+    background: #FFC94D; color: #0B0E14;
+    font-size: 12px; font-weight: bold;
+    padding: 2px 6px; border-radius: 6px;
+}
+.grid-title {
+    color: #B8C4DE; font-size: 14px; font-weight: bold;
+    margin-top: 6px; padding: 4px 4px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* ---------- Detailseiten ---------- */
+.detail { width: 100%; height: 100%; overflow-y: auto; position: relative; background: #0B0E14; }
+/* 1.5.9: Hero-Ansicht — Bild voll im Hintergrund, Verlauf, Info-Panel unten */
+.detail-hero { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; }
+.detail-hero img { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; }
+.hero-shade { position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(to top, rgba(11,14,20,.96) 14%, rgba(11,14,20,.45) 52%, rgba(11,14,20,.12) 100%); }
+.detail-panel { position: absolute; left: 0; right: 0; bottom: 0;
+    padding: 26px 56px 34px; }
+.detail-layout {
+    display: flex; gap: 40px; padding: 20px 24px;
+    max-width: none; margin: 0 auto;
+}
+.detail-poster {
+    width: 300px; height: 450px; position: relative;
+    /* 1.5.9: feste Hoehe statt Hoehe-Trick — der padding-Prozent-Bezug
+       auf den breiten detail-Container machte in Serien 2700px hohe Poster. */
+    background: #141A2A; border-radius: 16px; overflow: hidden; flex-shrink: 0;
+}
+.detail-poster img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.detail-info { flex: 1; display: flex; flex-direction: column; }
+.detail-title { color: #E8EEFC; font-size: 30px; font-weight: bold; margin: 12px 0; }
+.detail-meta { color: #6B7A99; font-size: 16px; margin-bottom: 18px; }
+.detail-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+.detail-desc { color: #B8C4DE; font-size: 16px; line-height: 24px; }
+.tagline { color: #FFC94D; font-style: italic; font-size: 16px; margin-bottom: 8px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.chip {
+    background: #141A2A; color: #8FA3C8;
+    font-size: 13px; padding: 4px 10px; border-radius: 6px;
+}
+
+/* ---------- Serien-Episoden ---------- */
+.seasons { margin-top: 16px; overflow-y: auto; flex: 1; }
+.season { margin-bottom: 16px; }
+.season-title { color: #8FA3C8; font-size: 15px; font-weight: bold; margin-bottom: 8px; }
+.episode {
+    display: flex; align-items: center; gap: 14px;
+    background: #10141F; padding: 12px 16px; margin: 4px 0;
+    border-radius: 10px; cursor: pointer;
+}
+.episode:hover { background: #1A2238; }
+.episode:focus { outline: 2px solid #FFC94D; }
+.ep-num { color: #55648A; font-size: 14px; font-weight: bold; width: 70px; flex-shrink: 0; }
+.ep-title { color: #E8EEFC; font-size: 15px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ep-play { color: #FFC94D; font-size: 14px; }
+
+/* ---------- EPG-Grid ---------- */
+.epg-head { display: flex; align-items: baseline; gap: 16px; padding: 16px 32px; }
+.epg-grid { flex: 1; overflow: auto; padding: 0 24px 24px; }
+.epg-timebar { display: flex; height: 36px; align-items: center; }
+.epg-timebar span { color: #55648A; font-size: 13px; flex-shrink: 0; }
+.epg-row { display: flex; height: 64px; align-items: center; border-bottom: 1px solid #161C2E; }
+.epg-chan {
+    width: 200px; flex-shrink: 0; color: #E8EEFC; font-size: 14px;
+    padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.epg-progs { position: relative; flex: 1; height: 60px; }
+.epg-prog {
+    position: absolute; top: 2px; height: 56px;
+    background: #161C2E; border-radius: 6px; padding: 6px 8px; overflow: hidden;
+}
+.epg-prog.now { background: #1F2A44; border: 1px solid #FFC94D; }
+.epg-prog-time { color: #55648A; font-size: 11px; font-weight: bold; }
+.epg-prog.now .epg-prog-time { color: #FFC94D; }
+.epg-prog-title { color: #8FA3C8; font-size: 12px; margin-top: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.epg-prog.now .epg-prog-title { color: #E8EEFC; }
+.epg-empty { color: #6B7A99; font-size: 18px; text-align: center; padding: 40px; }
+
+/* ---------- Downloads ---------- */
+.dl-list { flex: 1; overflow-y: auto; padding: 24px 32px; }
+.dl-empty { color: #6B7A99; font-size: 18px; text-align: center; padding: 40px; line-height: 30px; }
+
+/* ---------- Settings ---------- */
+/* Einstellungen muessen scrollen koennen: .view zentriert vertikal, dadurch
+   wurde bei laengerem Inhalt der OBERE Teil abgeschnitten und war per
+   Fernbedienung nicht erreichbar (am LG gemessen, 26.11.2026). */
+#view-settings { justify-content: flex-start; overflow-y: auto; overflow-x: hidden; }
+#view-settings .settings { width: 100%; max-width: 900px; padding: 30px 0 90px; }
+
+.settings { width: 100%; max-width: 900px; }
+.settings-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 20px; }
+.settings-body { display: flex; flex-direction: column; gap: 16px; }
+.settings-row {
+    display: flex; align-items: center; gap: 16px;
+    background: #10141F; padding: 16px 20px; border-radius: 10px;
+}
+.settings-row span { font-size: 17px; }
+.settings-row .settings-val { color: #8FA3C8; margin-left: auto; }
+#pin-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+#pin-form .search { width: 220px; }
 
 /* ---------- Player ---------- */
 .video { width: 100%; height: 100%; background: #000; }
@@ -144,3 +357,681 @@ html, body {
     background: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent);
 }
 .player-title { color: #fff; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.osd {
+    position: absolute;
+    left: 40px; bottom: 40px;
+    width: 780px;
+    background: rgba(8, 12, 20, 0.42);
+    backdrop-filter: blur(2px);
+    border-radius: 14px;    padding: 16px 22px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.osd-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+/* 1.5.17: Spul-Hinweis im OSD (LEFT/RIGHT = +/-10 s bei VOD) */
+.osd-skip { color: #FFC94D; font-size: 20px; font-weight: 700; margin-top: 6px; }
+.osd-title { color: #fff; font-size: 22px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.osd-clock { color: #8FA3C8; font-size: 18px; font-weight: bold; white-space: nowrap; }
+.osd-epg { color: #E8D48F; font-size: 15px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.osd-bar { height: 5px; background: rgba(35, 44, 66, 0.7); border-radius: 3px; margin-top: 10px; }
+.osd-progress { height: 100%; background: #E8D48F; border-radius: 3px; width: 0; }
+.osd-foot { display: flex; justify-content: space-between; margin-top: 6px; color: #8FA3C8; font-size: 14px; }
+
+/* ---------- v1.5.0: Vorschaufenster (Live-Liste rechts) ---------- */
+.preview-box {
+    position: absolute;
+    top: 8px; right: 16px;
+    width: 320px;
+    background: rgba(10, 14, 24, 0.88);
+    border: 1px solid #26314E;
+    border-radius: 12px;
+    padding: 10px;
+    z-index: 40;
+}
+.pv-video { width: 100%; height: 180px; background: #000; border-radius: 8px; display: block; object-fit: contain; }
+.pv-title { color: #fff; font-size: 16px; font-weight: bold; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-epg { color: #E8D48F; font-size: 13px; margin-top: 4px; min-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-bar { height: 4px; background: #232C42; border-radius: 2px; margin-top: 6px; }
+.pv-progress { height: 100%; background: #FFC94D; border-radius: 2px; width: 0; }
+
+/* ---------- v1.5.0: Gruppen-Verwaltung ---------- */
+.grp-scopes { display: flex; gap: 10px; align-items: center; margin: 12px 0 8px 24px; }
+.grp-scopes .grp-nav.active { color: #FFC94D; border-color: #FFC94D; }
+.grp-hint { color: #8FA3C8; font-size: 14px; }
+.grp-actions { display: flex; gap: 10px; margin: 4px 24px 12px; flex-wrap: wrap; }
+.grp-row { padding: 12px 18px; font-size: 17px; color: #D7E1F5; border-bottom: 1px solid #1B2338; cursor: pointer; }
+.grp-row.grp-off { color: #5A6C93; }
+.cat-hint { color: #5A6C93; font-size: 13px; padding: 10px 12px; }
+
+/* ---------- v1.5.3: Gruppen-Screen in Bildschirmgroesse ---------- */
+#view-groups .grp-full {
+    max-width: none; width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+}
+#view-groups .settings-head { padding: 14px 24px 8px; flex: 0 0 auto; }
+#view-groups .grp-scopes { margin: 0 24px; flex: 0 0 auto; }
+#view-groups .grp-actions { margin: 10px 24px; flex: 0 0 auto; }
+#view-groups #grp-list {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto;
+    gap: 0; margin: 0 24px; background: #10141F; border-radius: 10px;
+}
+#view-groups #grp-list .grp-hint { padding: 10px 18px; }
+.grp-legend {
+    flex: 0 0 auto; background: #0B0F19; border-top: 1px solid #1B2338;
+    padding: 12px 20px; color: #C9D6F2; font-size: 14px; text-align: center;
+    letter-spacing: .2px;
+}
+
+/* ---------- v1.5.4: Fokus ueberall sichtbar ---------- */
+.grp-row:focus {
+    outline: 3px solid #FFC94D; outline-offset: -3px; border-radius: 8px;
+    background: rgba(255, 201, 77, .16);
+}
+.grp-nav:focus { outline: 3px solid #FFC94D; outline-offset: -3px; }
+.grp-scopes .grp-nav:focus { outline: 3px solid #FFC94D; outline-offset: 2px; }
+.cat:focus { background: rgba(255, 201, 77, .14); }
+.tab:focus { background: rgba(255, 201, 77, .14); }
+.ch:focus { background: #1B2745; }
+.grid-item:focus { background: #1B2745; }
+
+/* ---------- v1.5.0: Merken ---------- */
+.watch-leer { color: #8FA3C8; font-size: 17px; padding: 26px 24px; }
+.watch-badge {
+    position: absolute; top: 8px; left: 8px;
+    background: rgba(8, 12, 20, 0.78); color: #E8D48F;
+    font-size: 11px; padding: 2px 7px; border-radius: 6px;
+}
+.watch-sub { color: #6FCF9F; font-size: 14px; align-self: center; }
+
+/* ---------- v1.5.0: Trailer ---------- */
+.trailer-wrap { display: flex; flex-direction: column; height: 100vh; padding: 18px 24px; box-sizing: border-box; }
+.trailer-top { display: flex; align-items: center; gap: 18px; margin-bottom: 10px; }
+.trailer-hint { color: #8FA3C8; font-size: 14px; }
+.trailer-frame { flex: 1; width: 100%; border: none; border-radius: 12px; background: transparent; }
+
+/* ---------- v1.1.0: Menu-Overlay ( Verwaltung / Sort / Mark / FSK ) ---------- */
+#menu-overlay {
+    /* webOS-Chromium kennt 'inset' nicht - ohne top/left/right/bottom
+       deckt das Overlay nicht den ganzen Bildschirm ("Liste mitten
+       in den Gruppen", 1.5.1-Rueckmeldung). */
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 900;
+    background: rgba(5, 8, 14, 0.72);
+    display: flex; align-items: flex-start; justify-content: center;
+}
+#menu-overlay .menu-card {
+    background: #0F1422; border: 1px solid #222B44;
+    width: 920px; max-width: 92vw; max-height: 90vh;
+    margin-top: 5vh; border-radius: 16px;
+    display: flex; flex-direction: column; overflow: hidden;
+}
+#menu-title {
+    color: #E8EEFC; font-size: 22px; font-weight: bold;
+    padding: 20px 28px 16px; border-bottom: 1px solid #1B2338;
+    background: #111830;
+}
+#menu-body { padding: 20px 28px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.menu-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.menu-btn {
+    background: #1A2238; color: #DCE6F8;
+    font-size: 16px; padding: 12px 20px; border-radius: 10px;
+    cursor: pointer; border: 1px solid #26304C;
+}
+.menu-btn:hover, .menu-btn:focus { background: #232E4E; outline: 2px solid #FFC94D; }
+.menu-btn.danger { background: #3A1A22; color: #FF9AA2; border-color: #58252F; }
+.menu-btn.danger:hover, .menu-btn.danger:focus { background: #4A2029; }
+.menu-btn.gold { background: #2E2712; color: #FFC94D; border-color: #4C421F; }
+.menu-btn.gold:hover, .menu-btn.gold:focus { background: #3A3218; }
+.menu-btn.disabled, .menu-btn:disabled { opacity: 0.4; pointer-events: none; }
+.menu-btn.mini { font-size: 14px; padding: 8px 14px; }
+.menu-topbtns {
+    display: flex; gap: 10px; flex-wrap: wrap;
+    padding: 12px; background: #10141F; border-radius: 10px;
+    border: 1px solid #1B2338; position: sticky; top: 0; z-index: 1;
+}
+.menu-counter { color: #8FA3C8; font-size: 15px; text-align: center; }
+.menu-counter strong, .menu-list strong { color: #FFC94D; }
+.menu-list { overflow-y: auto; max-height: 52vh; display: flex; flex-direction: column; gap: 6px; }
+.menu-item {
+    background: #10141F; color: #DCE6F8; font-size: 16px;
+    padding: 12px 16px; border-radius: 10px; cursor: pointer;
+    border: 1px solid transparent;
+}
+.menu-item:hover, .menu-item:focus { background: #1A2238; }
+.menu-item.marked { background: #2E2712; border-color: #4C421F; color: #FFC94D; }
+.menu-note { color: #8FA3C8; font-size: 15px; line-height: 24px; }
+.menu-note.err { color: #FF9AA2; }
+.menu-input {
+    background: #0B0E14; color: #E8EEFC;
+    border: 1px solid #2A3554; border-radius: 10px;
+    font-size: 16px; padding: 10px 14px; width: 280px;
+}
+.menu-input:focus { outline: 2px solid #FFC94D; }
+.menu-rename { display: flex; flex-direction: column; gap: 12px; }
+
+/* ---------- v1.1.0: Security-PW Unlock ---------- */
+#view-unlock {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    width: 100%; height: 100%; gap: 18px;
+}
+.unlock-box {
+    background: #10141F; border: 1px solid #222B44; border-radius: 16px;
+    padding: 36px 44px; display: flex; flex-direction: column; gap: 16px; align-items: center;
+    width: 560px; max-width: 80vw;
+}
+.unlock-box h2 { color: #E8EEFC; margin: 0; font-size: 24px; }
+.unlock-box p { color: #8FA3C8; margin: 0; font-size: 15px; text-align: center; }
+.unlock-box input {
+    background: #0B0E14; color: #E8EEFC; border: 1px solid #2A3554; border-radius: 10px;
+    font-size: 18px; padding: 12px 16px; width: 100%; box-sizing: border-box;
+}
+.unlock-box input:focus { outline: 2px solid #FFC94D; }
+.unlock-msg { color: #FF9AA2; font-size: 15px; min-height: 20px; }
+.btn.btn-gold { background: #2E2712; color: #FFC94D; border: 1px solid #4C421F; font-size: 17px; padding: 14px 28px; cursor: pointer; border-radius: 12px; }
+.btn.btn-gold:hover, .btn.btn-gold:focus { background: #3A3218; outline: 2px solid #FFC94D; }
+.btn.ghost { background: transparent; color: #8FA3C8; border: 1px solid #2A3554; font-size: 15px; padding: 10px 20px; cursor: pointer; border-radius: 10px; }
+
+/* ---------- v1.1.0: Pairing 2-Spalten (Player-ID links, Passwort rechts) ---------- */
+.pair-card {
+    display: flex; align-items: stretch; gap: 0;
+    justify-content: center; flex-wrap: wrap; width: 860px; max-width: 100%;
+}
+.pair-col {
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 8px 32px; flex: 1; min-width: 280px; text-align: center;
+}
+.pair-div {
+    width: 1px; align-self: stretch; margin: 12px 0;
+    background: #232C42; flex-shrink: 0;
+}
+.qr-card {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 10px; margin: 4px 0 8px 0;
+}
+.qr-box {
+    background: #FFFFFF; border-radius: 12px;
+    width: 270px; height: 270px;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+}
+.qr-box svg, .qr-box table { display: block; margin: 0; padding: 0; }
+.qr-caption { color: #8FA3C8; font-size: 16px; margin: 0; }
+
+/* ---------- Fokus-Indikator (Fernbedienung) ---------- */
+.cat:focus, .ch:focus, .tab:focus, .menu-item:focus,
+.menu-btn:focus, .episode:focus, .grid-item:focus, .unlock-box input:focus {
+    outline: 3px solid #FFC94D; outline-offset: 1px;
+}
+
+/* ---------- Responsive (kleine webOS-Auflösungen) ---------- */
+@media (max-width: 1280px) {
+    .detail-layout { flex-direction: column; max-width: 100%; }
+    .detail-poster { width: 220px; }
+}
+@media (max-width: 960px) {
+    .pair-col { min-width: 100%; text-align: left; }
+    .pair-div { display: none; }
+    .menu-card { width: 96vw; }
+    .menu-list { max-height: 60vh; }
+}
+
+/* =====================================================================
+ *  v1.2.0 — Logo, Zehn-Fuß-Bedienung, Abspann-Hinweis
+ * ===================================================================== */
+
+.brand-logo {
+    width: 128px; height: 128px;
+    display: block; margin: 0 auto 14px auto;
+    border-radius: 28px;
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
+}
+
+.topbar-brand { display: flex; align-items: center; gap: 12px; }
+.topbar-logo { width: 40px; height: 40px; border-radius: 10px; display: block; }
+
+.season-title {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px;
+}
+.season-title .season-play { flex: 0 0 auto; }
+
+/* Abspann-Hinweis: 5 s vor Schluss, Zurück-Taste bricht ab */
+.credits-hint {
+    position: absolute; right: 48px; bottom: 132px;
+    background: rgba(11, 14, 20, 0.92);
+    border: 1px solid #FFC94D;
+    border-radius: 14px;
+    padding: 18px 26px;
+    color: #E8EEFC;
+    font-size: 22px;
+    text-align: right;
+    max-width: 620px;
+    z-index: 40;
+}
+.credits-hint b { color: #FFC94D; }
+.credits-hint .credits-sub { color: #8FA3C8; font-size: 16px; }
+
+/* QR im Overlay (IMDb / Filmstarts) */
+.menu-qr { background: #FFFFFF; padding: 12px; border-radius: 10px; display: inline-block; }
+
+/* Fernbedienung: Fokus muss auf drei Metern Abstand eindeutig sein */
+button:focus, .episode:focus, .epg-prog:focus, .card:focus,
+.channel:focus, .movie:focus, .profile:focus, .sidebar-item:focus,
+.tab:focus, input:focus, select:focus {
+    outline: 3px solid #FFC94D;
+    outline-offset: 3px;
+    border-radius: 10px;
+}
+button:focus { background-color: #1B2338; }
+.btn-primary:focus { background-color: #FFD873; }
+
+/* Ruhigerer Grundton, damit das Gold des Logos führt */
+body {
+    background:
+        radial-gradient(1200px 700px at 50% -10%, #141B2E 0%, #0B0E14 55%, #080A10 100%) fixed;
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #0B0E14; }
+::-webkit-scrollbar-thumb { background: #232C42; border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: #33405E; }
+
+/* Ausgeblendete Kategorie in der Verwaltung: sichtbar bleiben, damit man
+   sie wieder einblenden kann - aber deutlich als aus ablesbar. */
+.menu-item.cat-off { opacity: 0.45; }
+.menu-item.cat-off::after { content: "  · ausgeblendet"; font-size: 0.78em; color: #8FA3C8; }
+.menu-item.cat-row { padding: 10px 14px; }
+
+/* EPG: Zeitachse und Zeilen liegen jetzt in eigenen Wrappern (der Renderer
+   setzt die Zeilen haeppchenweise ein, damit der Hauptthread frei bleibt). */
+.epg-rows { display: block; }
+.epg-timebar-wrap { position: sticky; top: 0; z-index: 2; background: #0B0E14; }
+.epg-prog { cursor: pointer; }
+.epg-prog:focus { outline: 3px solid #FFC94D; outline-offset: -3px; }
+/* EPG virtualisiert: der Behälter trägt die volle Höhe, die Zeilen liegen
+   absolut darin und werden nur für den sichtbaren Bereich gebaut. */
+.epg-rows { position: relative; display: block; }
+
+/* =====================================================================
+ *  RTL — Arabisch, Kurdisch (Sorani), Farsi, Urdu  (v1.5.25)
+ *  Gesetzt wird dir="rtl" am <html>. Flex-Zeilen spiegeln sich dadurch
+ *  von selbst; hier nur die Stellen, die feste Seiten tragen.
+ * ===================================================================== */
+html[dir="rtl"] body { direction: rtl; }
+
+html[dir="rtl"] .sidebar .cat.active { border-left: 0; border-right: 4px solid #FFC94D; }
+html[dir="rtl"] .settings-row .settings-val { margin-left: 0; margin-right: auto; }
+html[dir="rtl"] .osd { left: auto; right: 40px; }
+html[dir="rtl"] .preview-box { right: auto; left: 16px; }
+html[dir="rtl"] .watch-badge { left: auto; right: 8px; }
+html[dir="rtl"] .credits-hint { right: auto; left: 48px; text-align: left; }
+html[dir="rtl"] .credits-hint .credits-text,
+html[dir="rtl"] .epg-title, html[dir="rtl"] .ch-name { text-align: right; }
+html[dir="rtl"] .search, html[dir="rtl"] input.search, html[dir="rtl"] #live-search,
+html[dir="rtl"] #movies-search, html[dir="rtl"] #series-search { text-align: right !important; direction: rtl; }
+html[dir="rtl"] input, html[dir="rtl"] textarea { text-align: right; direction: rtl; }
+@media (max-width: 960px) {
+    html[dir="rtl"] .pair-col { text-align: right; }
+}
+
+/* Zahlen, Uhrzeiten und Kanalnummern bleiben auch in RTL linkslaeufig. */
+html[dir="rtl"] .ch-epg { text-align: right; unicode-bidi: plaintext; }
+/* Uhrzeiten und Zahlen bleiben linkslaeufig, auch in RTL. */
+html[dir="rtl"] .epg-time, html[dir="rtl"] .ch-epg b { direction: ltr; unicode-bidi: embed; }
+
+/* Sprachwaehler: Liste ueber der Einstellungsseite */
+#lang-picker { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 950;
+    background: rgba(6, 9, 14, 0.94); display: flex; flex-direction: column; padding: 60px 90px; }
+#lang-picker h3 { color: #FFC94D; font-size: 30px; margin: 0 0 26px; }
+#lang-picker .lp-grid { display: flex; flex-wrap: wrap; gap: 12px; overflow-y: auto; }
+#lang-picker .lp-item { padding: 14px 22px; border-radius: 12px; background: #141A26;
+    border: 1px solid #26314E; color: #E8EEFC; font-size: 19px; cursor: pointer; min-width: 190px; }
+#lang-picker .lp-item.active { border-color: #FFC94D; color: #FFC94D; }
+#lang-picker .lp-item:focus { outline: 3px solid #FFC94D; }
+
+/* =====================================================================
+ *  Kameras (v1.5.28)
+ * ===================================================================== */
+.cam-grid { display: flex; flex-wrap: wrap; gap: 14px; padding: 4px 0 20px; }
+.cam-tile { width: 300px; min-height: 96px; padding: 16px 18px; border-radius: 14px;
+    background: #141A26; border: 1px solid #26314E; cursor: pointer; }
+.cam-tile-name { font-size: 19px; color: #E8EEFC; font-weight: 600; }
+.cam-tile-sub { font-size: 15px; color: #8FA3C8; margin-top: 6px; }
+.cam-tile:focus, .cam-tile.active { outline: 3px solid #FFC94D; border-color: #FFC94D; }
+.cam-player { margin-top: 16px; }
+.cam-player-head { display: flex; align-items: center; gap: 18px; margin-bottom: 12px; }
+.cam-player-head span { font-size: 22px; color: #FFC94D; }
+.cam-stage { background: #000; border-radius: 14px; overflow: hidden;
+    display: flex; align-items: center; justify-content: center; min-height: 380px; }
+.cam-video, .cam-img { width: 100%; height: auto; max-height: 70vh; object-fit: contain; display: block; }
+
+/* =====================================================================
+ *  Kamera-Wand (v1.5.52) — Kiosk-Ansicht
+ *  Schwarz, KEIN Balken ueber dem Bild: der Name steht als kleiner Text
+ *  (11 px) mit Textschatten direkt auf dem Bild. Kopfzeile liegt
+ *  ausserhalb des Rasters (schwarzer Grund, kein Overlay auf dem Video).
+ * ===================================================================== */
+.cam-wall {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 900;
+    display: flex; flex-direction: column; background: #000;
+    padding: 6px 10px 10px;
+}
+.cam-wall-head { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; height: 52px; }
+.cam-wall-head .btn-ghost { font-size: 16px; padding: 6px 14px; }
+.cam-wall-src { display: flex; gap: 8px; margin-left: auto; }
+.cam-wall-src .btn-ghost { font-size: 14px; padding: 5px 12px; }
+.cam-wall-src .btn-ghost.aus { opacity: .45; }
+.cam-wall-src .btn-ghost.aktiv { background: rgba(255,255,255,.18); }
+#cam-wall.raster .cam-wall-tile { display: none; }
+#cam-wall .cam-wall-raster { position: absolute; top:0; left:0; right:0; bottom:0; width: 100%; height: 100%; object-fit: contain; background: #000; z-index: 5; }
+.cam-wall-title { font-size: 20px; font-weight: bold; color: #E8EEFC; }
+.cam-wall-cols-label { font-size: 13px; color: #8FA3C8; margin-left: 8px; }
+.cam-wall .wall-col { min-width: 40px; text-align: center; padding: 6px 8px; font-size: 15px; }
+.cam-wall .wall-col.aktiv { border-color: #FFC94D; color: #FFC94D; font-weight: bold; }
+.cam-wall-count { font-size: 13px; color: #8FA3C8; margin-left: auto; }
+.cam-wall-grid { flex: 1 1 auto; display: grid; gap: 6px; min-height: 0; }
+.cam-wall-tile { position: relative; background: #000; border-radius: 8px; overflow: hidden; outline: none; }
+.cam-wall-tile:focus { outline: 2px solid rgba(255, 201, 77, 0.85); outline-offset: -2px; }
+.cam-wall-stage { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #000; }
+.cam-wall-video, .cam-wall-img {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    object-fit: contain; display: block; background: #000;
+}
+.cam-wall-name {
+    position: absolute; left: 8px; bottom: 6px; font-size: 11px; line-height: 1.2;
+    color: #FFFFFF; font-weight: 600; pointer-events: none;
+    text-shadow: 1px 1px 3px #000, 0 0 4px #000;
+}
+.cam-wall-tile:focus .cam-wall-name { color: #FFC94D; font-weight: bold; }
+.cam-wall-chips { position: absolute; right: 6px; bottom: 4px; display: flex; gap: 4px; }
+.cam-wall-chip {
+    background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 201, 77, 0.55);
+    border-radius: 6px; color: #FFC94D; font-size: 11px; line-height: 1;
+    padding: 4px 7px; cursor: pointer;
+}
+.cam-wall-chip:focus { background: #FFC94D; color: #000; border-color: #FFC94D; outline: none; }
+.cam-wall-empty { color: #8FA3C8; font-size: 16px; padding: 40px; }
+
+/* Abschnitts-Ueberschrift in den Einstellungen */
+.settings-sec {
+    margin: 16px 0 2px; font-size: 14px; letter-spacing: 0.08em;
+    text-transform: uppercase; color: #6B7A99; font-weight: bold;
+}
+
+/* Kamera- und Menue-Ausblendung */
+.tab.hidden { display: none !important; }
+
+/* 1.5.39: Kennzeichen für Folgen, die aus der IPTV-Line ergänzt wurden */
+.ep-src {
+    font-size: 0.72em; letter-spacing: 0.4px; padding: 1px 6px; margin-right: 8px;
+    border: 1px solid #3d5a80; border-radius: 3px; color: #8fb6e8; background: rgba(60,100,160,0.18);
+    text-transform: uppercase;
+}
+
+
+/* ============================================================
+   v1.5.135 Anzeige-Feinschliff (Tizen)
+   ============================================================ */
+
+/* --- Einstellungen: eigener Scrollbereich, damit der Fokus
+       zuverlaessig mitwandert (vorher scrollte die ganze View) --- */
+#view-settings {
+    justify-content: flex-start;
+    overflow: hidden;
+}
+#view-settings .settings {
+    width: 100%;
+    max-width: 1080px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 18px 0 0;
+}
+#view-settings .settings-head {
+    flex: 0 0 auto;
+    padding: 6px 6px 12px;
+}
+#view-settings .settings-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 4px 10px 120px;
+    scroll-padding: 120px 0 160px;
+    gap: 12px;
+}
+#view-settings .settings-row {
+    min-height: 66px;
+    padding: 14px 22px;
+}
+#view-settings .settings-row span:first-child {
+    font-size: 30px;
+    font-weight: 500;
+    white-space: normal;
+}
+#view-settings .settings-val {
+    font-size: 26px;
+}
+#view-settings .settings-row .btn-ghost {
+    font-size: 26px;
+    padding: 8px 18px;
+}
+
+/* --- Gruppen-Ueberschriften in den Einstellungen --- */
+.settings-group {
+    margin: 26px 2px 4px;
+    padding-bottom: 8px;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #6B8AB8;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.settings-group:first-child {
+    margin-top: 6px;
+}
+
+/* --- Cover/Grid: nutzt die volle Bildschirmbreite --- */
+.pane .grid,
+#pane-movies .grid,
+#pane-series .grid {
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 18px;
+    padding: 18px 26px 120px;
+    scroll-padding: 26px 0 160px;
+}
+.grid-item {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+.grid-item .cover-title,
+.grid-item .item-name {
+    font-size: 22px;
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+/* --- Fokus sichtbar und nicht abgeschnitten --- */
+.grid-item:focus,
+.settings-row:focus,
+.settings-row:focus-within {
+    outline: 3px solid #FFC94D;
+    outline-offset: 2px;
+    border-radius: 10px;
+}
+
+/* --- Anzeige-Korrekturen --- */
+* {
+    box-sizing: border-box;
+}
+.pane-title,
+.view-title,
+.settings-row span {
+    overflow-wrap: break-word;
+}
+
+
+/* ============================================================
+   flex-gap-Ersatz (v1.5.137)
+   Tizen-Chromium 63 kennt `gap` in Flexbox NICHT (erst Chrome 84).
+   Ohne Ersatz kleben alle Elemente: zu enge Reihen, unuebersichtliche
+   Einstellungen, Abstaende fehlen. Erzeugt aus den gap-Regeln.
+   ============================================================ */
+.pin-dots > * + * { margin-left: 14px; }
+.profile-grid { margin-left: -14.0px; margin-top: -14.0px; }
+.profile-grid > * { margin-left: 28pxpx; margin-top: 28pxpx; }
+.topbar > * + * { margin-left: 20px; }
+.topbar-right > * + * { margin-left: 10px; }
+.tabs > * + * { margin-left: 8px; }
+.pane-head > * + * { margin-left: 20px; }
+.detail-layout > * + * { margin-left: 40px; }
+.detail-actions { margin-left: -6.0px; margin-top: -6.0px; }
+.detail-actions > * { margin-left: 12pxpx; margin-top: 12pxpx; }
+.chips { margin-left: -4.0px; margin-top: -4.0px; }
+.chips > * { margin-left: 8pxpx; margin-top: 8pxpx; }
+.episode > * + * { margin-left: 14px; }
+.epg-head > * + * { margin-left: 16px; }
+.settings-body > * + * { margin-top: 16px; }
+.settings-row > * + * { margin-left: 16px; }
+#pin-form { margin-left: -5.0px; margin-top: -5.0px; }
+#pin-form > * { margin-left: 10pxpx; margin-top: 10pxpx; }
+.player-topbar > * + * { margin-left: 20px; }
+.osd-head > * + * { margin-left: 16px; }
+.grp-scopes > * + * { margin-left: 10px; }
+.grp-actions { margin-left: -5.0px; margin-top: -5.0px; }
+.grp-actions > * { margin-left: 10pxpx; margin-top: 10pxpx; }
+.trailer-top > * + * { margin-left: 18px; }
+#menu-body > * + * { margin-top: 14px; }
+.menu-row { margin-left: -6.0px; margin-top: -6.0px; }
+.menu-row > * { margin-left: 12pxpx; margin-top: 12pxpx; }
+.menu-topbtns { margin-left: -5.0px; margin-top: -5.0px; }
+.menu-topbtns > * { margin-left: 10pxpx; margin-top: 10pxpx; }
+.menu-list > * + * { margin-top: 6px; }
+.menu-rename > * + * { margin-top: 12px; }
+#view-unlock > * + * { margin-top: 18px; }
+.unlock-box > * + * { margin-top: 16px; }
+.pair-col > * + * { margin-top: 8px; }
+.qr-card > * + * { margin-top: 10px; }
+.topbar-brand > * + * { margin-left: 12px; }
+.season-title > * + * { margin-left: 16px; }
+#lang-picker .lp-grid { margin-left: -6.0px; margin-top: -6.0px; }
+#lang-picker .lp-grid > * { margin-left: 12pxpx; margin-top: 12pxpx; }
+.cam-grid { margin-left: -7.0px; margin-top: -7.0px; }
+.cam-grid > * { margin-left: 14pxpx; margin-top: 14pxpx; }
+.cam-player-head > * + * { margin-left: 18px; }
+.cam-wall-head > * + * { margin-left: 10px; }
+.cam-wall-src > * + * { margin-left: 8px; }
+.cam-wall-chips > * + * { margin-left: 4px; }
+.grid-item > * + * { margin-top: 8px; }
+
+
+/* Jellyfin-Seite (v1.5.142) */
+#view-jellyfin { justify-content: flex-start; overflow: hidden; }
+#view-jellyfin .settings { width: 100%; max-width: 1080px; height: 100%; display: flex; flex-direction: column; padding: 18px 0 0; }
+#view-jellyfin .settings-body { flex: 1 1 auto; overflow-y: auto; padding: 4px 10px 120px; }
+#view-jellyfin .settings-row { min-height: 70px; padding: 14px 22px; }
+#view-jellyfin .settings-row span:first-child { font-size: 30px; min-width: 240px; }
+#view-jellyfin .settings-row input { flex: 1 1 auto; font-size: 28px; min-width: 0; }
+.jf-buttons { display: flex; margin-top: 10px; }
+.jf-buttons > * + * { margin-left: 16px; }
+.jf-buttons button { font-size: 28px; padding: 14px 30px; }
+.jf-msg { padding: 12px 6px; font-size: 26px; line-height: 1.35; }
+#view-jellyfin .settings-row input:focus,
+#view-jellyfin .settings-row:focus-within { outline: 3px solid #FFC94D; outline-offset: 2px; border-radius: 10px; }
+
+
+/* v1.5.146: Jellyfin-Knoepfe und Meldung sauber trennen */
+#view-jellyfin .jf-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 16px 0 0 0;
+    padding: 0 6px;
+}
+#view-jellyfin .jf-buttons > * + * { margin-left: 18px; }
+#view-jellyfin .jf-buttons button {
+    flex: 0 0 auto;
+    font-size: 28px;
+    padding: 16px 34px;
+    min-width: 260px;
+}
+#view-jellyfin .jf-msg {
+    display: block;
+    clear: both;
+    margin: 22px 0 0 0;
+    padding: 10px 8px 0;
+    font-size: 26px;
+    line-height: 1.35;
+}
+#view-jellyfin .settings-row {
+    display: flex;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+
+/* Kamera-Seite (v1.5.148) */
+#view-cameras { justify-content: flex-start; overflow: hidden; }
+#view-cameras .settings { width: 100%; max-width: 1080px; height: 100%; display: flex; flex-direction: column; padding: 18px 0 0; }
+#view-cameras .settings-body { flex: 1 1 auto; overflow-y: auto; padding: 4px 10px 120px; }
+#view-cameras .settings-row { display: flex; align-items: center; min-height: 70px; padding: 14px 22px; margin-bottom: 12px; }
+#view-cameras .settings-row span:first-child { font-size: 30px; min-width: 360px; }
+#view-cameras .settings-val { font-size: 26px; margin-left: auto; }
+#view-cameras .settings-row .btn-ghost { font-size: 26px; padding: 10px 22px; margin-left: 12px; }
+
+/* --- v1.5.181: Player-Text GENAU so gross wie in den Einstellungen ---
+   Einstellungen: Zeilen-Label 30px, Werte/Knoepfe 26px, Felder 28px.
+   Vorher war der Player-OSD 14-22px und wirkte deutlich kleiner. */
+#view-player .player-title,
+#view-player .osd-title        { font-size: 30px; }
+#view-player .osd-epg          { font-size: 26px; }
+#view-player .osd-clock        { font-size: 26px; }
+#view-player .osd-foot span    { font-size: 24px; }
+#view-player .osd-skip         { font-size: 26px; }
+#view-player .credits-hint     { font-size: 24px; }
+#view-player .player-topbar .btn-ghost { font-size: 26px; }
+
+/* --- Kacheln im Einstellungs-Startbildschirm ------------------------- */
+#view-settings .set-tiles { display: flex; flex-wrap: wrap; margin: 0 -9px; }
+#view-settings .set-tile {
+    width: calc(50% - 18px);
+    margin: 9px;
+    min-height: 148px;
+    align-items: center;
+}
+#view-settings .set-tile .set-title { font-size: 30px; font-weight: 600; color: #E8EEFC; }
+#view-settings .set-tile .set-sub   { font-size: 22px; font-weight: 400; color: #8FA3C8; line-height: 1.35; }
+#view-settings .set-tile > * + * { margin-left: 18px; }
+
+#view-settings .set-tile .set-txt { flex: 1 1 auto; min-width: 0; display: block; }
+#view-settings .set-tile .set-title { display: block; }
+#view-settings .set-tile .set-sub { display: block; margin-top: 6px; }
+
+/* --- v1.5.184: EINE Schriftgroessen-Skala fuer die ganze App ----------
+   Vorher: Einstellungen 30px, Player 30px, Kacheln 30/22, Rest 20px ->
+   zusammen mit dem Zoom wirkte alles "mal riesig, mal normal".
+   Jetzt: Labels 24, Werte/Knoepfe 20, Kachel-Titel 26, Untertitel 18. */
+.settings-row span:first-child,
+#view-settings .settings-row span:first-child,
+#view-jellyfin .settings-row span:first-child,
+#view-cameras .settings-row span:first-child { font-size: 24px; }
+.settings-row .btn-ghost,
+#view-settings .settings-row .btn-ghost,
+#view-cameras .settings-row .btn-ghost { font-size: 20px; padding: 8px 16px; }
+#view-settings .settings-val,
+#view-cameras .settings-val,
+#view-jellyfin .settings-val { font-size: 20px; }
+#view-jellyfin .settings-row input,
+#view-cameras .settings-row input { font-size: 22px; }
+#view-settings .set-tile .set-title { font-size: 26px; }
+#view-settings .set-tile .set-sub   { font-size: 18px; }
+#view-settings .settings-group      { font-size: 20px; }
+#view-settings .set-tile { min-height: 128px; }
+
+#view-settings .set-tile .btn-ghost { white-space: nowrap; }

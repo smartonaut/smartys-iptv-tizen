@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="https://smartys.tech/SmartysIPTVTizen" version="0.1.1" viewmodes="maximized">
-    <tizen:application id="com.smartys.iptv.tizen" package="com.smartys.iptv.tizen" required_version="2.3"/>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="https://smartys.tech/SmartysIPTVTizen" version="1.5.192" viewmodes="maximized">
+    <tizen:application id="SmartysIPT.SmartysIPTV" package="SmartysIPT" required_version="1.5.192"/>
+    <author href="https://smartys.tech">Smartys</author>
     <content src="index.html"/>
+    <access origin="*" subdomains="true"/>
     <feature name="http://tizen.org/feature/screen.size.all"/>
     <feature name="http://tizen.org/feature/network.internet"/>
     <icon src="icon.png"/>
@@ -9,7 +11,9 @@
     <tizen:profile name="tv"/>
     <tizen:privilege name="http://tizen.org/privilege/internet"/>
     <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
-    <!-- DUID + Modell für die stabile Player-ID (js/identity.js) -->
     <tizen:privilege name="http://developer.samsung.com/privilege/productinfo"/>
+    <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+    <tizen:privilege name="http://tizen.org/privilege/filesystem.read"/>
+    <tizen:privilege name="http://tizen.org/privilege/filesystem.write"/>
     <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
 </widget>

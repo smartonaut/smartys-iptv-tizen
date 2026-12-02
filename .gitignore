@@ -11,3 +11,9 @@ author-signature.xml
 signature1.xml
 *.wgt
 .manifest.tmp
+
+# Tizen-Studio-Projektdateien (Maschinen-lokal)
+.buildResult/
+.project
+.tproject
+.sign/

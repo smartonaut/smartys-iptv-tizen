@@ -3,20 +3,52 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Smartys IPTV</title>
+    <title>Smartys M3U Player</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<script src="$WEBAPIS/webapis/webapis.js"></script>
+<script src="js/platform-shim.js"></script>
+
     <div id="app" class="screen">
-        <!-- Pairing -->
+
+        <!-- ===================== PIN-GATE ===================== -->
+        <section id="view-pin" class="view hidden">
+            <div class="pin-lock">🔒</div>
+            <div id="pin-main-title" class="pin-title">PIN eingeben</div>
+            <div id="pin-main-sub" class="profile-sub hidden"></div>
+            <div id="pin-dots" class="pin-dots"></div>
+            <div id="pin-err" class="msg error hidden">Falsche PIN</div>
+            <div id="pin-pad" class="pin-pad"></div>
+        </section>
+
+        <!-- ===================== PROFIL-WAHL ===================== -->
+        <section id="view-profiles" class="view hidden">
+            <div class="profile-title">Wer schaut?</div>
+            <div class="profile-sub">Favoriten & Fortsetzen sind pro Profil getrennt</div>
+            <div id="profile-grid" class="profile-grid"></div>
+            <button id="btn-profiles-back" class="btn-ghost" style="margin-top:28px;">← Zurück</button>
+        </section>
+
+        <!-- ===================== PAIRING ===================== -->
         <section id="view-pairing" class="view">
-            <div class="brand">Smartys IPTV</div>
+            <img src="img/logo.png" class="brand-logo" alt="Smartys">
+            <div class="brand">Smartys Player</div>
             <div class="subtitle">Player freischalten</div>
-            <div class="card">
-                <div class="card-label">Deine Player-ID</div>
-                <div id="player-id" class="card-value id">…</div>
-                <div class="card-label">Dein Passwort</div>
-                <div id="pairing-pw" class="card-value pw">…</div>
+            <div class="card pair-card">
+                <div class="pair-col">
+                    <div class="card-label">Deine Player-ID</div>
+                    <div id="player-id" class="card-value id">…</div>
+                </div>
+                <div class="pair-div"></div>
+                <div class="pair-col">
+                    <div class="card-label">Dein Passwort</div>
+                    <div id="pairing-pw" class="card-value pw">…</div>
+                </div>
+            </div>
+            <div class="qr-card">
+                <div id="pair-qr" class="qr-box"></div>
+                <div class="card-label qr-caption">QR mit dem Handy scannen</div>
             </div>
             <ol class="steps">
                 <li>Gehe auf <b>panel.smartys.tech</b></li>
@@ -24,39 +56,521 @@
                 <li>Hinterlege dort deine Playlist — dann hier „Prüfen“</li>
             </ol>
             <button id="btn-pair" class="btn-primary">Prüfen — Playlist laden</button>
+            <button id="btn-demo" class="btn-ghost" data-i18n="act.demo_start">▶ Demo-Modus — öffentliche Sender</button>
             <div id="pair-msg" class="msg"></div>
         </section>
 
-        <!-- Lade -->
+        <!-- =================== SICHERHEITS-PASSWORT (v1.1.0) =================== -->
+        <section id="view-unlock" class="view hidden">
+            <div class="pin-lock">🔐</div>
+            <div class="pin-title">Zeile ist verschlüsselt</div>
+            <div class="profile-sub">Sicherheits-Passwort eingeben, um die Kanäle einzulesen.</div>
+            <div class="unlock-box">
+                <input id="unlock-input" class="search wide" type="password" autocapitalize="off" autocorrect="off" placeholder="Sicherheits-Passwort">
+                <button id="btn-unlock-eye" class="btn-ghost">👁 anzeigen</button>
+                <button id="btn-unlock" class="btn-primary">Entschlüsseln</button>
+            </div>
+            <div id="unlock-msg" class="msg"></div>
+            <button id="btn-unlock-back" class="btn-ghost">← Zurück zu Pairing</button>
+        </section>
+
+        <!-- ===================== LADEN ===================== -->
         <section id="view-loading" class="view hidden">
             <div class="spinner"></div>
-            <div class="msg">Lade Kanäle…</div>
+            <div class="msg">Lade Inhalte…</div>
         </section>
 
-        <!-- Kanalliste -->
-        <section id="view-channels" class="view hidden">
+        <!-- ===================== HAUPT-NAVIGATION (Tabs) ===================== -->
+        <section id="view-home" class="view hidden">
             <div class="topbar">
-                <div class="topbar-title">Smartys IPTV</div>
-                <button id="btn-logout" class="btn-ghost">Abmelden</button>
+                <div class="topbar-brand"><img src="img/logo.png" class="topbar-logo" alt=""><span class="topbar-title">Smartys Player</span></div>
+                <div class="tabs" id="main-tabs">
+                    <button class="tab active" data-tab="live" data-i18n="nav.live">Live-TV</button>
+                    <button class="tab" data-tab="movies" data-i18n="nav.movies">Filme</button>
+                    <button class="tab" data-tab="series" data-i18n="nav.series">Serien</button>
+                    <button class="tab" data-tab="cam" data-i18n="nav.cams">Kameras</button>
+                    <button class="tab" data-tab="watch" data-i18n="nav.watch">Meine Liste</button>
+                    <button class="tab" data-tab="downloads" data-i18n="nav.downloads">Downloads</button>
+                </div>
+                <div class="topbar-right">
+                    <button id="btn-profile" class="btn-ghost">Profil</button>
+                    <button id="btn-settings" class="btn-ghost">⚙</button>
+                </div>
             </div>
-            <div class="columns">
-                <div id="categories" class="sidebar"></div>
-                <div id="channels" class="channellist"></div>
+
+            <!-- Live-TV -->
+            <div id="pane-live" class="pane">
+                <div class="pane-head">
+                    <div>
+                        <div class="pane-title">Live-TV</div>
+                        <div id="live-count" class="pane-sub"></div>
+                    </div>
+                    <div style="display:flex;gap:10px;align-items:center">
+                        <button id="btn-epg" class="btn-ghost">Programm</button>
+                        <input id="live-search" class="search" type="text" placeholder="Sender suchen…" data-i18n-placeholder="search.channels">
+                    </div>
+                </div>
+                <div class="columns">
+                    <div id="live-categories" class="sidebar"></div>
+                    <div id="live-channels" class="channellist"></div>
+                    <div id="preview-box" class="preview-box hidden">
+                        <video id="pv-video" class="pv-video" muted playsinline></video>
+                        <div id="pv-title" class="pv-title"></div>
+                        <div id="pv-epg" class="pv-epg"></div>
+                        <div class="pv-bar"><div id="pv-progress" class="pv-progress"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filme -->
+            <div id="pane-movies" class="pane hidden">
+                <div class="pane-head">
+                    <div>
+                        <div class="pane-title">Filme</div>
+                        <div id="movies-count" class="pane-sub"></div>
+                    </div>
+                    <input id="movies-search" class="search" type="text" placeholder="Film suchen…" data-i18n-placeholder="search.movies">
+                </div>
+                <div class="columns">
+                    <div id="movies-categories" class="sidebar"></div>
+                    <div id="movies-grid" class="grid"></div>
+                </div>
+            </div>
+
+            <!-- Serien -->
+            <div id="pane-series" class="pane hidden">
+                <div class="pane-head">
+                    <div>
+                        <div class="pane-title">Serien</div>
+                        <div id="series-count" class="pane-sub"></div>
+                    </div>
+                    <input id="series-search" class="search" type="text" placeholder="Serie suchen…" data-i18n-placeholder="search.series">
+                </div>
+                <div class="columns">
+                    <div id="series-categories" class="sidebar"></div>
+                    <div id="series-grid" class="grid"></div>
+                </div>
+            </div>
+
+            <!-- Merken (Watchlist) -->
+            <div id="pane-watch" class="pane hidden">
+                <div class="pane-head">
+                    <div>
+                        <div class="pane-title">Merken</div>
+                        <div id="watch-count" class="pane-sub"></div>
+                    </div>
+                </div>
+                <div id="watch-grid" class="grid"></div>
+            </div>
+
+            <!-- EPG-Grid -->
+            <div id="pane-epg" class="pane hidden">
+                <div class="epg-head">
+                    <button id="btn-epg-back" class="btn-ghost">← Zurück</button>
+                    <div class="pane-title">Programmübersicht</div>
+                    <div id="epg-date" class="pane-sub"></div>
+                    <div id="epg-count" class="pane-sub"></div>
+                </div>
+                <div id="epg-grid" class="epg-grid"></div>
+            </div>
+
+            <!-- Downloads -->
+            <div id="pane-downloads" class="pane hidden">
+                <div class="pane-head">
+                    <div class="pane-title">Downloads</div>
+                    <div id="downloads-count" class="pane-sub"></div>
+                </div>
+                <div id="downloads-list" class="dl-list"></div>
+            </div>
+
+            <!-- Kameras: öffentliche Webcams + eigene Sicherheitskameras -->
+            <div id="pane-cam" class="pane hidden">
+                <div class="pane-head">
+                    <div class="pane-title">Kameras</div>
+                    <div id="cam-count" class="pane-sub"></div>
+                    <!-- v1.5.52: Kamera-Wand — nur bei eingeschalteten Firmen-Kameras -->
+                    <button id="btn-cam-wall" class="btn-ghost hidden">Kamera-Wand</button>
+                </div>
+                <div id="cam-grid" class="cam-grid"></div>
+                <div id="cam-player" class="cam-player hidden">
+                    <div class="cam-player-head">
+                        <span id="cam-title"></span>
+                        <button id="btn-cam-close" class="btn-ghost">← Zurück</button>
+                    </div>
+                    <div id="cam-stage" class="cam-stage"></div>
+                </div>
             </div>
         </section>
 
-        <!-- Player -->
+        <!-- ===================== FILM-DETAIL ===================== -->
+        <section id="view-movie-detail" class="view hidden">
+            <div id="movie-detail" class="detail"></div>
+        </section>
+
+        <!-- ===================== SERIEN-DETAIL ===================== -->
+        <section id="view-series-detail" class="view hidden">
+            <div id="series-detail" class="detail"></div>
+        </section>
+
+        <!-- ===================== SETTINGS ===================== -->
+        <section id="view-settings" class="view hidden">
+            <div class="settings">
+                <div class="settings-head">
+                    <div class="pane-title">Einstellungen</div>
+                    <button id="btn-settings-back" class="btn-ghost">← Zurück</button>
+                </div>
+                <div class="settings-body">
+                    <div class="settings-row">
+                        <span>Schriftgröße</span>
+                        <span class="settings-val" id="fontsize-status"></span>
+                        <button id="btn-fontminus-2" class="btn-ghost">A−</button>
+                        <button id="btn-fontsize-2" class="btn-ghost">A+</button>
+                    </div>
+                    <div class="settings-group">Bild &amp; Bedienung</div>
+                    <div class="settings-row">
+                        <span>Gruppen sortieren &amp; ausblenden</span>
+                        <span class="settings-val" id="groups-status"></span>
+                        <button id="btn-groups" class="btn-ghost">Öffnen</button>
+                    </div>
+                    <div class="settings-row">
+                        <span>Vorschaufenster</span>
+                        <span id="pv-status" class="settings-val"></span>
+                        <button id="btn-pv" class="btn-ghost">Umschalten</button>
+                    </div>
+                    <div class="settings-row">
+                        <span>Programmnummern in der Senderliste</span>
+                        <span id="num-status" class="settings-val"></span>
+                        <button id="btn-nums" class="btn-ghost">Umschalten</button>
+                    </div>
+                    <div class="settings-row">
+                        <span>Sprache</span>
+                        <span id="lang-status" class="settings-val"></span>
+                        <button id="btn-lang" class="btn-ghost">Wechseln</button>
+                    </div>
+                    <div class="settings-group">Verbindung &amp; Inhalte</div>
+                    <div class="settings-row">
+                        <span>Jellyfin-Server</span>
+                        <button id="btn-jf-open" class="btn-ghost">Eingeben / Verbinden →</button>
+                        <span id="jf-status" class="settings-val"></span>
+                        <button id="btn-jfscan" class="btn-ghost">Suchen</button>
+                        <button id="btn-jflogin" class="btn-ghost">Anmelden</button>
+                    </div>
+                    <div id="jf-panel" class="hidden" style="padding:4px 0 16px">
+                        <div class="settings-row"><span>Server</span><span id="jf-server" class="settings-val">—</span></div>
+                        <div class="settings-row"><span>Benutzer</span><span id="jf-user" class="settings-val">—</span></div>
+                        <div class="settings-row"><span>Status</span><span id="jf-info" class="settings-val"></span></div>
+                        <div style="display:flex;gap:10px;margin-top:8px">
+                            <button id="btn-jf-qr" class="btn-ghost">Zugangsdaten am Handy eingeben (QR)</button>
+                            <button id="btn-jf-abmelden" class="btn-ghost">Abmelden</button>
+                        </div>
+                    </div>
+                    <div class="settings-row" style="align-items:flex-start">
+                        <span style="color:#8FA3C8;font-size:0.9em">Open Source: hls.js (Apache-2.0, © Dailymotion) ·
+                        Jellyfin-Anbindung über die öffentliche HTTP-API (kein fremder Code enthalten).
+                        Vollständige Texte im Paket: LIZENZEN.md, LIZENZ-hlsjs.txt</span>
+                    </div>
+                    <div class="settings-sec">Kameras &amp; freie Streams</div>
+                    <div class="settings-row">
+                        <span>Kameras, Streams &amp; Kamera-Server</span>
+                        <button id="btn-cam-open" class="btn-ghost">Öffnen →</button>
+                    </div>
+
+                    <div class="settings-group">Sicherheit &amp; System</div>
+                    <div class="settings-row">
+                        <span>IMDb-/Trailer-Zusatzinfos</span>
+                        <span id="imdb-status" class="settings-val"></span>
+                        <button id="btn-imdb" class="btn-ghost">Umschalten</button>
+                    </div>
+                    <div class="settings-row">
+                        <span>Kindersicherung</span>
+                        <span id="pin-status" class="settings-val"></span>
+                        <button id="btn-pin-set" class="btn-ghost">PIN festlegen</button>
+                        <button id="btn-pin-remove" class="btn-ghost hidden">PIN entfernen</button>
+                    </div>
+                    <div id="pin-form" class="hidden">
+                        <input id="pin-input" class="search" type="password" inputmode="numeric" maxlength="6" placeholder="Neue PIN (4–6 Ziffern)">
+                        <input id="pin-confirm" class="search" type="password" inputmode="numeric" maxlength="6" placeholder="PIN bestätigen">
+                        <button id="btn-pin-save" class="btn-primary small">Speichern</button>
+                        <button id="btn-pin-cancel" class="btn-ghost">Abbrechen</button>
+                        <div id="pin-msg" class="msg"></div>
+                    </div>
+                    <div class="settings-row">
+                        <span>Bildschirmschoner</span>
+                        <span id="screensaver-status" class="settings-val"></span>
+                    </div>
+                    <div class="settings-row">
+                        <span>Leitung</span>
+                        <span id="line-status" class="settings-val"></span>
+                        <button id="btn-line" class="btn-ghost">Andere Leitung</button>
+                    </div>
+                    <div class="settings-row">
+                        <span>Abmelden</span>
+                        <button id="btn-logout" class="btn-ghost danger">Abmelden</button>
+                    </div>
+                    <div class="settings-row">
+                        <span>System</span>
+                        <span id="sys-status" class="settings-val"></span>
+                    </div>
+                    <div class="settings-row">
+                        <span>Über</span>
+                        <span id="about-status" class="settings-val"></span>
+                    </div>
+                    
+                </div>
+            </div>
+        </section>
+        <section id="view-set-display" class="view hidden">
+            <div class="settings">
+                <div class="settings-head">
+                    <div class="pane-title">Bild &amp; Bedienung</div>
+                    <button id="btn-view-set-display-back" class="btn-ghost">← Zurück</button>
+                </div>
+                <div class="settings-body"></div>
+            </div>
+        </section>
+
+        <section id="view-set-content" class="view hidden">
+            <div class="settings">
+                <div class="settings-head">
+                    <div class="pane-title">Verbindung &amp; Inhalte</div>
+                    <button id="btn-view-set-content-back" class="btn-ghost">← Zurück</button>
+                </div>
+                <div class="settings-body"></div>
+            </div>
+        </section>
+
+        <section id="view-set-cams" class="view hidden">
+            <div class="settings">
+                <div class="settings-head">
+                    <div class="pane-title">Kameras &amp; Streams</div>
+                    <button id="btn-view-set-cams-back" class="btn-ghost">← Zurück</button>
+                </div>
+                <div class="settings-body"></div>
+            </div>
+        </section>
+
+        <section id="view-set-system" class="view hidden">
+            <div class="settings">
+                <div class="settings-head">
+                    <div class="pane-title">Sicherheit &amp; System</div>
+                    <button id="btn-view-set-system-back" class="btn-ghost">← Zurück</button>
+                </div>
+                <div class="settings-body"></div>
+            </div>
+        </section>
+
+
+        <!-- ===================== PLAYER ===================== -->
         <section id="view-player" class="view hidden">
-            <video id="video" class="video" controls autoplay></video>
+            <video id="video" class="video" controls autoplay playsinline></video>
+            <div id="osd" class="osd hidden">
+                <div class="osd-head">
+                    <div id="osd-title" class="osd-title"></div>
+                    <div id="osd-clock" class="osd-clock"></div>
+                </div>
+                <div id="osd-epg" class="osd-epg"></div>
+                <div id="osd-bar" class="osd-bar"><div id="osd-progress" class="osd-progress"></div></div>
+                <div id="osd-skip" class="osd-skip hidden"></div>
+                <div class="osd-foot">
+                    <span id="osd-elapsed"></span>
+                    <span id="osd-remain"></span>
+                </div>
+            </div>
+            <div id="credits-hint" class="credits-hint hidden"></div>
             <div class="player-topbar">
                 <button id="btn-back" class="btn-ghost">← Zurück</button>
                 <div id="player-title" class="player-title"></div>
             </div>
         </section>
+
+        <!-- ===================== GRUPPEN-VERWALTUNG (v1.5.0) ===================== -->
+        <section id="view-groups" class="view hidden">
+            <div class="settings grp-full">
+                <div class="settings-head">
+                    <div class="pane-title">Gruppen sortieren &amp; ausblenden</div>
+                    <button id="btn-groups-back" class="btn-ghost">← Zurück</button>
+                </div>
+                <div class="grp-scopes" id="grp-scopes">
+                    <button class="btn-ghost grp-nav" data-scope="live">Live-TV</button>
+                    <button class="btn-ghost grp-nav" data-scope="movies">Filme</button>
+                    <button class="btn-ghost grp-nav" data-scope="series">Serien</button>
+                    <span class="grp-hint">GELB alles markieren · BLAU nur markierte zeigen</span>
+                </div>
+                <div class="grp-actions" id="grp-actions">
+                    <button id="btn-grp-multi" class="btn-primary small grp-nav">🎯 Mehrere markieren</button>
+                    <button id="btn-grp-hideall" class="btn-ghost grp-nav">🚫 Alles ausblenden</button>
+                    <button id="btn-grp-all" class="btn-ghost grp-nav">✓ Alle markieren</button>
+                    <button id="btn-grp-apply" class="btn-primary small grp-nav">Nur markierte zeigen</button>
+                    <button id="btn-grp-show" class="btn-ghost grp-nav">Alle einblenden</button>
+                    <button id="btn-grp-num" class="btn-ghost grp-nav">↕ Nummer</button>
+                    <button id="btn-grp-name" class="btn-ghost grp-nav">A–Z</button>
+                    <button id="btn-grp-man" class="btn-ghost grp-nav">☰ Manuell</button>
+                    <button id="btn-grp-listsort" class="btn-ghost grp-nav hidden">🎬 Liste: Nummer</button>
+                </div>
+                <div class="settings-body" id="grp-list"></div>
+                <div class="grp-legend" id="grp-legend">Status: <span id="grp-status-text">bereit</span> ·
+                    OK = Gruppe markieren/abwählen (speichert sofort) ·
+                    <span style="color:#57D98A;">GRÜN/ROT</span> = hoch/runter ·
+                    <span style="color:#FFC94D;">GELB</span> alles markieren ·
+                    <span style="color:#4D9FFF;">BLAU</span> nur markierte zeigen ·
+                    <span style="color:#FF6B6B;">BACK</span> zurück ·
+                    Workflows: 🎯 (abwählen was weg) oder 🚫 Alles ausblenden (markieren was bleibt) → BLAU wendet an
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================== TRAILER (v1.5.0) ===================== -->
+        <section id="view-trailer" class="view hidden">
+            <div class="trailer-wrap">
+                <div class="trailer-top">
+                    <button id="btn-trailer-back" class="btn-ghost">← Zurück</button>
+                    <div class="trailer-hint">Bild bleibt dunkel? Zurück drücken — QR-Code zum Handy!</div>
+                </div>
+                <iframe id="trailer-frame" class="trailer-frame" allowfullscreen></iframe>
+                <div id="trailer-qr" class="trailer-qr hidden"></div>
+            </div>
+        </section>
+
+        <!-- ============ KAMERA-WAND (v1.5.52) — Vollbild über allem ============ -->
+        <section id="cam-wall" class="cam-wall hidden">
+            <div class="cam-wall-head">
+                <button id="btn-wall-back" class="btn-ghost">← Zurück</button>
+                <span class="cam-wall-title">Kamera-Wand</span>
+                <span class="cam-wall-cols-label">Spalten:</span>
+                <button class="btn-ghost wall-col" data-cols="1">1</button>
+                <button class="btn-ghost wall-col" data-cols="2">2</button>
+                <button class="btn-ghost wall-col" data-cols="3">3</button>
+                <button class="btn-ghost wall-col" data-cols="4">4</button>
+                <span id="cam-wall-count" class="cam-wall-count"></span>
+                <!-- v1.5.53: Quellen-Schalter direkt in der Wand -->
+                <span class="cam-wall-src">
+                    <button id="btn-wall-raster" class="btn-ghost">Raster (1 Stream)</button>
+                    <button id="btn-wall-src-firmen" class="btn-ghost">Firmen-Kameras</button>
+                    <button id="btn-wall-src-frei" class="btn-ghost">Freie Kameras</button>
+                    <button id="btn-wall-src-streams" class="btn-ghost">Freie Streams</button>
+                </span>
+            </div>
+            <div id="cam-wall-grid" class="cam-wall-grid"></div>
+        </section>
+
+        <!-- =================== MENÜ-OVERLAY (v1.1.0) =================== -->
+        <div id="menu-overlay" class="menu-overlay hidden">
+            <div class="menu-card">
+                <div id="menu-title" class="menu-title"></div>
+                <div id="menu-body" class="menu-body"></div>
+            </div>
+        </div>
+            <!-- Jellyfin als eigene Seite (v1.5.142): Felder + Server-Suche + QR -->
+        <div id="view-jellyfin" class="view hidden">
+            <div class="settings">
+                <div class="settings-head"><h2 class="view-title">Jellyfin</h2></div>
+                <div class="settings-body">
+                    <div class="settings-group">Server &amp; Zugang</div>
+                    <div class="settings-row">
+                        <span>Server</span>
+                        <input id="jf-in-server" class="search" placeholder="http://192.168.1.10:8096"
+                               autocorrect="off" autocapitalize="off" spellcheck="false">
+                    </div>
+                    <div class="settings-row">
+                        <span>Benutzer</span>
+                        <input id="jf-in-user" class="search" autocorrect="off" autocapitalize="off" spellcheck="false">
+                    </div>
+                    <div class="settings-row">
+                        <span>Passwort</span>
+                        <input id="jf-in-pass" class="search" type="text" autocorrect="off" autocapitalize="off"
+                               spellcheck="false" style="-webkit-text-security:disc">
+                    </div>
+                    <div class="jf-buttons">
+                        <button id="btn-jf-suchen2" class="btn-ghost">Server suchen</button>
+                        <button id="btn-jf-login2" class="btn-primary">Anmelden</button>
+                    </div>
+                    <div id="jf-msg2" class="jf-msg"></div>
+                    <div class="settings-group">Eingabe am Handy</div>
+                    <div id="jf-qr-hinweis" class="jf-msg"></div>
+                    <div id="jf-qr-wrap" style="background:#fff;display:none;padding:10px;border-radius:12px;width:210px;height:210px"></div>
+                    <button id="btn-jf-back" class="btn-ghost" style="margin-top:26px">← Zurück</button>
+                </div>
+            </div>
+        </div>
+    
+        <!-- Kameras als eigene Seite (v1.5.148) - gleiches Prinzip wie Jellyfin -->
+        <div id="view-cameras" class="view hidden">
+            <div class="settings">
+                <div class="settings-head"><h2 class="view-title">Kameras &amp; Streams</h2></div>
+                <div class="settings-body">
+                    <div class="settings-sec">Kameras &amp; freie Streams</div>
+                    <div class="settings-group">Kameras</div>
+                    <div class="settings-row">
+                        <span>Firmen-Kameras (VLAN)</span>
+                        <span id="src-firmen-status" class="settings-val"></span>
+                        <button id="btn-src-firmen" class="btn-ghost">Umschalten</button>
+                    </div>
+                    <div class="settings-row">
+                        <span>Freie Kameras</span>
+                        <span id="src-frei-status" class="settings-val"></span>
+                        <button id="btn-src-frei" class="btn-ghost">Umschalten</button>
+                    </div>
+                    <div class="settings-row">
+                        <span>Freie Streams</span>
+                        <span id="src-streams-status" class="settings-val"></span>
+                        <button id="btn-src-streams" class="btn-ghost">Umschalten</button>
+                    </div>
+                    <div class="settings-group">Kamera-Server Setup</div>
+                    <div class="settings-row">
+                        <span>Server</span>
+                        <input id="cam-in-server" class="search" placeholder="http://192.168.1.10:1984"
+                               autocorrect="off" autocapitalize="off" spellcheck="false">
+                    </div>
+                    <div class="settings-row">
+                        <span>Benutzer</span>
+                        <input id="cam-in-user" class="search" autocorrect="off" autocapitalize="off" spellcheck="false">
+                    </div>
+                    <div class="settings-row">
+                        <span>Passwort</span>
+                        <input id="cam-in-pass" class="search" type="text" autocorrect="off" autocapitalize="off"
+                               spellcheck="false" style="-webkit-text-security:disc">
+                    </div>
+                    <div class="settings-row">
+                        <span>Netzwerk</span>
+                        <input id="cam-in-netz" class="search" placeholder="192.168.1." value="192.168.1."
+                               autocorrect="off" autocapitalize="off" spellcheck="false">
+                    </div>
+                    <div class="cam-buttons" style="display:flex;gap:12px;margin-top:10px;margin-bottom:14px">
+                        <button id="btn-cam-suchen2" class="btn-ghost">Suchen</button>
+                        <button id="btn-cam-setup2" class="btn-primary">Einrichten</button>
+                    </div>
+                    <div id="cam-msg2" class="jf-msg" style="padding:12px 6px;font-size:26px;line-height:1.35"></div>
+                    <div class="settings-row">
+                        <span>Status</span>
+                        <span id="camserver-status" class="settings-val"></span>
+                    </div>
+                    <div id="camscan-info" class="card-label hidden" style="padding:6px 0 14px"></div>
+                    <div class="settings-row">
+                        <span>Eingabe am Handy (QR)</span>
+                        <span id="qrweb-status" class="settings-val"></span>
+                        <button id="btn-qrweb" class="btn-ghost">Umschalten</button>
+                    </div>
+                    <div id="qrweb-panel" class="hidden" style="padding:14px 0 18px">
+                        <div class="card-label" style="margin-bottom:8px">Am Handy öffnen — Suchbegriffe, Playlist- und EPG-Adressen tippen:</div>
+                        <div id="qrweb-url" style="font:600 17px ui-monospace,monospace;color:#FFC94D;margin-bottom:10px">—</div>
+                        <div id="qrweb-box" style="background:#fff;display:inline-block;padding:10px;border-radius:12px"></div>
+                    </div>
+                    <button id="btn-cam-back" class="btn-ghost" style="margin-top:26px">← Zurück</button>
+                </div>
+            </div>
+        </div>
+
     </div>
 
+    <script src="js/qr.js"></script>
     <script src="js/hls.min.js"></script>
+    <script src="js/geraet.js"></script>
     <script src="js/identity.js"></script>
+    <script src="js/i18n.js"></script>
+    <script src="js/i18n.keys.js"></script>
     <script src="js/app.js"></script>
+
+
+    
 </body>
 </html>
