@@ -3038,6 +3038,9 @@ function loadAll(hintergrund) {
         show("view-loading");
         document.querySelector("#view-loading .msg").textContent = "Lade Kanäle…";
     }
+    /* Anbieter-Sperre: waehrend der Wiedergabe keine Nachladung — jede
+     * zweite Anfrage kappt den Stream (max_connections=1). */
+    if (hintergrund && state.currentPlayback) return Promise.resolve(state.channels || []);
 
     /* Mehrzeilen-Modus: alle aktiven Provider abfragen. Gruppen werden nach
        Namen zusammengefasst (wie Desktop 1.5.39), damit eine Gruppe nicht
@@ -3211,7 +3214,16 @@ function xmltvKlassisch(url) {
     });
 }
 
+/* Merker fuer die Anbieter-Sperre: der Anbieter erlaubt genau EINEN
+ * Anschluss pro Line, deshalb darf waehrend der Wiedergabe nichts
+ * nachgeladen werden. Was ausfaellt, wird nach dem Stoppen nachgeholt. */
+var anbieterSperre = { epgOffen: false };
+
 function loadXmltv() {
+    /* Ein Anschluss pro Line (Anbieter: max_connections=1): das EPG kommt
+     * direkt vom Anbieter und kappt damit den laufenden Stream. Waehrend der
+     * Wiedergabe deshalb auslassen und nach dem Stoppen nachholen. */
+    if (state.currentPlayback) { anbieterSperre.epgOffen = true; return Promise.resolve(state.xmltv); }
     var p = primaryProvider();
     var url = (p.server_url || "").replace(/\/+$/, "") + "/xmltv.php?username=" + encodeURIComponent(p.username) + "&password=" + encodeURIComponent(p.password);
     return loadXmltvUrl(url);
@@ -5912,6 +5924,10 @@ function zapPrefetch(sid) {
     if (idx === undefined) return;
     var ch = state.visibleChans[idx];
     if (!ch || zapVor.sid === String(sid)) return;
+    /* Warm-Up oeffnet eine ZWEITE Verbindung zum Anbieter. Bei
+     * max_connections=1 kappt das den laufenden Stream (Film stirbt nach
+     * 20-40 s). Deshalb nur warmlaufen, wenn nichts laeuft. */
+    if (state.currentPlayback) return;
     zapPrefetchAbort();
     zapVor.timer = setTimeout(function () {
         zapVor.timer = null;
@@ -7121,6 +7137,18 @@ function stopPlayback() {
     video.removeAttribute("src");
     video.load();
     state.currentPlayback = null;
+    /* Nachgeholtes EPG: jetzt ist der Anschluss wieder frei. */
+    if (anbieterSperre.epgOffen) {
+        anbieterSperre.epgOffen = false;
+        setTimeout(function () {
+            try {
+                loadXmltv().then(function () {
+                    if (state.tab === "epg") renderEpg();
+                    if (state.currentView === "view-home" && (!state.tab || state.tab === "live")) renderLiveChannels();
+                }).catch(function () {});
+            } catch (e) { }
+        }, 1200);
+    }
 }
 
 document.addEventListener("DOMContentLoaded", function () { try { appVersionLaden(); } catch (e) {} });
