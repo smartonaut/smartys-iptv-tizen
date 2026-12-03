@@ -400,6 +400,21 @@ function ensureIdentity() {
         }).then(function (res) {
             state.playerId = res.playerId;
             state.pairingPw = res.pairingPw;
+            /* Startmeldung: macht die Identitaet jedes Geraets von aussen
+             * pruefbar (ID, Quelle, Seed) — ohne am TV ablesen zu muessen. */
+            try {
+                if (window.SmartysIdentity && SmartysIdentity.deviceSeed) {
+                    SmartysIdentity.deviceSeed().then(function (seed) {
+                        try {
+                            var q = "?app=" + encodeURIComponent(APP_VERSION) +
+                                    "&id=" + encodeURIComponent(res.playerId || "") +
+                                    "&src=" + encodeURIComponent(res.source || "?") +
+                                    "&seed=" + encodeURIComponent(seed || "");
+                            fetch("https://player.smartys.tech/probe" + q, { mode: "no-cors" }).catch(function () {});
+                        } catch (e4) { }
+                    });
+                }
+            } catch (e3) { }
         });
     }
     return identityPromise;
@@ -540,14 +555,23 @@ function unlockLine(password) {
 
 function showUnlock() {
     var msg = document.getElementById("unlock-msg");
-    msg.textContent = "Diese Provider-Zeile ist verschlüsselt. Bitte Sicherheits-Passwort eingeben.";
+    msg.textContent = "Sicherheits-Passwort eingeben — OK auf dem Feld öffnet die Tastatur.";
     msg.className = "msg";
     var inp = document.getElementById("unlock-input");
     inp.value = "";
     show("view-unlock");
-    /* Tizen: NICHT ins Feld fokussieren - die Bildschirmtastatur schluckt
-       sonst alle Pfeiltasten. Fokus auf den Entschluesseln-Knopf. */
-    try { document.getElementById("btn-unlock").focus(); } catch (e) {}
+    /* Tizen: NICHT direkt ins Feld fokussieren - die Bildschirmtastatur
+       schluckt sonst alle Pfeiltasten. Stattdessen die Box fokussieren:
+       OK darauf oeffnet das Feld samt Tastatur (platform-shim), und der
+       Fokus bleibt mit den Pfeiltasten bedienbar. */
+    var box = null;
+    try { box = document.querySelector("#view-unlock .unlock-box"); } catch (e0) { box = null; }
+    if (box) {
+        if (!box.hasAttribute("tabindex")) box.setAttribute("tabindex", "0");
+        try { box.focus(); } catch (e1) { }
+    } else {
+        try { document.getElementById("btn-unlock").focus(); } catch (e2) { }
+    }
 }
 
 function doUnlock() {
@@ -2871,6 +2895,24 @@ function afterUnlock() {
                 document.getElementById("player-id").parentNode.appendChild(dbg);
             }
             dbg.textContent = "Quelle: " + (lsGet("player_id_source", "?") || "?") + " · App " + APP_VERSION;
+            /* Diagnose: zeigt und meldet, woraus die Player-ID abgeleitet wird.
+             * Ohne diesen Wert laesst sich nicht pruefen, ob der Seed
+             * geraete-eindeutig ist (duid/serial) oder ob die App wuerfelt. */
+            try {
+                if (window.SmartysIdentity && SmartysIdentity.deviceSeed) {
+                    SmartysIdentity.deviceSeed().then(function (seed) {
+                        dbg.textContent = "Quelle: " + (lsGet("player_id_source", "?") || "?") +
+                                          " · App " + APP_VERSION + " · Seed " + (seed || "<leer>");
+                        try {
+                            var q = "?app=" + encodeURIComponent(APP_VERSION) +
+                                    "&id=" + encodeURIComponent(state.playerId || "") +
+                                    "&src=" + encodeURIComponent(lsGet("player_id_source", "?") || "?") +
+                                    "&seed=" + encodeURIComponent(seed || "");
+                            fetch("https://player.smartys.tech/probe" + q, { mode: "no-cors" }).catch(function () {});
+                        } catch (e3) { /* Meldung darf nie blockieren */ }
+                    });
+                }
+            } catch (e2) { /* Diagnose ist optional */ }
         } catch (e) {}
         document.getElementById("pairing-pw").textContent = state.pairingPw;
         renderPairQr();
@@ -4539,7 +4581,15 @@ function startPlayback() {
     }
 
     var istHls = /\.m3u8(\?|$)/.test(url);
-    if (istHls && kannNativHls()) {
+    /* Panel-Live (Xtream, /live/) antwortet mit 302 auf einen ANDEREN Host
+       und liefert darin RELATIVE Segmentpfade ("/hls/xxx.ts"). Der native
+       TV-HLS-Player loest die gegen die urspruengliche Adresse auf -> 404
+       und schwarzes Bild. hls.js folgt der Umleitung und rechnet gegen die
+       Endadresse, deshalb dort ZUERST hls.js; nativ nur als Rueckfall. */
+    var panelLive = /\/live\//.test(url);
+    if (istHls && panelLive && window.Hls && Hls.isSupported()) {
+        playHlsJs(url, cb, video);
+    } else if (istHls && kannNativHls()) {
         playNativ(url, cb, video, function () { playHlsJs(url, cb, video); });
     } else if (istHls && window.Hls && Hls.isSupported()) {
         playHlsJs(url, cb, video);

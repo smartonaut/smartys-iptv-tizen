@@ -1035,3 +1035,7 @@ html[dir="rtl"] .epg-time, html[dir="rtl"] .ch-epg b { direction: ltr; unicode-b
 #view-settings .set-tile { min-height: 128px; }
 
 #view-settings .set-tile .btn-ghost { white-space: nowrap; }
+
+/* Fokus auf der Passwort-Box sichtbar machen: ohne Rahmen sieht man am TV
+   nicht, wo der Fokus steht (Sicherheits-Passwort-Feld unerreichbar). */
+.unlock-box:focus { outline: 3px solid #FFC94D; outline-offset: 4px; border-radius: 12px; }

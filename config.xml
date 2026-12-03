@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="https://smartys.tech/SmartysIPTVTizen" version="1.5.192" viewmodes="maximized">
-    <tizen:application id="SmartysIPT.SmartysIPTV" package="SmartysIPT" required_version="1.5.192"/>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="https://smartys.tech/SmartysIPTVTizen" version="1.5.199" viewmodes="maximized">
+    <tizen:application id="SmartysIPT.SmartysIPTV" package="SmartysIPT" required_version="1.5.199"/>
     <author href="https://smartys.tech">Smartys</author>
     <content src="index.html"/>
     <access origin="*" subdomains="true"/>

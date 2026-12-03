@@ -31,8 +31,17 @@
 (function (root) {
 
     var NAMESPACE = "smartys-iptv-player-id-v1";
+    var PW_NAMESPACE = "smartys-iptv-pairing-pw-v1";
     var MIRROR_FILENAME = "smartys-identity.json";
-    var TIZEN_MIRROR_PATH = "wgt-private/" + MIRROR_FILENAME;
+    /* Zwei Speicherorte, gleicher Inhalt. wgt-private gehoert der App und
+     * ueberlebt ein UPDATE, wird aber beim DEINSTALLIEREN geloescht.
+     * wgt-public ist der gemeinsame Web-App-Speicher des Geraets und
+     * ueberlebt auch Deinstallation und Neuinstallation — nur damit bleiben
+     * Player-ID und Pairing-Passwort auf einem Geraet unveraenderlich. */
+    var TIZEN_MIRROR_PATHS = [
+        "wgt-private/" + MIRROR_FILENAME,
+        "wgt-public/" + MIRROR_FILENAME
+    ];
 
     /* ------------------------------------------------------------------
      *  UTF-8-Kodierung (TextEncoder fehlt auf alten TV-WebKit-Kernen)
@@ -207,6 +216,24 @@
     }
 
     /* ------------------------------------------------------------------
+     *  derivePairingPw(uniqueValue) -> Promise<String>
+     *  Deterministisches Pairing-Passwort aus demselben geräte-eindeutigen
+     *  Merkmal wie die Player-ID (eigener Namensraum, damit sich ID- und
+     *  Passwort-Ableitung nicht gegenseitig verraten).
+     *  Zweck: Ein Gerät, das zurückgesetzt und neu installiert wird, bekommt
+     *  OHNE jeden Speicher wieder exakt dieselbe ID und dasselbe Passwort.
+     * ------------------------------------------------------------------ */
+    function derivePairingPw(uniqueValue) {
+        var CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+        var input = PW_NAMESPACE + "|" + (uniqueValue == null ? "" : String(uniqueValue));
+        return sha256(utf8Encode(input)).then(function (digest) {
+            var out = "", i;
+            for (i = 0; i < 12; i++) out += CHARS[digest[i] % CHARS.length];
+            return out;
+        });
+    }
+
+    /* ------------------------------------------------------------------
      *  Timeout-Wrapper: Plattform-APIs dürfen den App-Start nie blockieren.
      *  factory(done) startet die Arbeit, done(value) liefert sie ab.
      * ------------------------------------------------------------------ */
@@ -288,6 +315,19 @@
                 return cleanId(root.webapis.productinfo.getModel());
             }
         } catch (e) { /* ohne Privileg: Weglassen */ }
+        return null;
+    }
+
+    function tizenSerial() {
+        /* Seriennummer nur als Ersatz, wenn kein DUID lesbar ist. Nicht jedes
+         * Modell gibt sie heraus — dann bleibt der Seed ohne eindeutiges Teil
+         * und die Ableitung wird bewusst NICHT benutzt. */
+        try {
+            if (root.webapis && root.webapis.productinfo &&
+                typeof root.webapis.productinfo.getSerialNumber === "function") {
+                return cleanId(root.webapis.productinfo.getSerialNumber());
+            }
+        } catch (e) { /* Privileg fehlt */ }
         return null;
     }
 
@@ -413,7 +453,14 @@
             return new Promise(function (resolve) {
                 tizenDuid(function (duid) {
                     var parts = [];
-                    if (duid) parts.push("duid=" + duid);
+                    if (duid) {
+                        parts.push("duid=" + duid);
+                    } else {
+                        /* Kein DUID lesbar (Privileg verweigert oder Plattform
+                         * liefert leer) -> Seriennummer als eindeutiges Merkmal. */
+                        var sn = tizenSerial();
+                        if (sn) parts.push("serial=" + sn);
+                    }
                     var model = tizenModel();
                     if (model) parts.push("model=" + model);
                     resolve(parts.join("|"));
@@ -464,11 +511,18 @@
 
     /* Ein Seed ohne geräteeindeutiges Merkmal (duid/nduid) darf NICHT abgeleitet
      * werden: model-only kollidierte zwischen allen Geräten desselben Modells. */
+    /* Der WERT hinter dem Präfix muss gefüllt sein. Ein bloßes "duid=" (die
+     * Plattform liefert einen leeren String) ist KEIN eindeutiges Merkmal —
+     * damit erzeugte die Ableitung auf jedem Gerät dieselbe Player-ID. */
+    function seedUniqueValue(seed) {
+        if (typeof seed !== "string") return null;
+        var m = /(?:^|\|)(duid|nduid|serial)=([^|]*)/.exec(seed);
+        if (!m) return null;
+        return (m[2] && m[2].length >= 8) ? (m[1] + "=" + m[2]) : null;
+    }
+
     function seedHasUniquePart(seed) {
-        return typeof seed === "string" &&
-            (seed.indexOf("duid=") === 0 || seed.indexOf("|duid=") !== -1 ||
-             seed.indexOf("nduid=") === 0 || seed.indexOf("|nduid=") !== -1 ||
-             seed.indexOf("serial=") === 0 || seed.indexOf("|serial=") !== -1);
+        return seedUniqueValue(seed) !== null;
     }
 
     /* ------------------------------------------------------------------
@@ -501,13 +555,10 @@
         return null;
     }
 
-    function tizenMirrorRead(done) {
-        var fs = null;
-        try { fs = (root.tizen && root.tizen.filesystem) || null; } catch (e) { fs = null; }
-        if (!fs) { done(null); return; }
+    function tizenMirrorReadAt(fs, path, done) {
         try {
             if (typeof fs.openFile === "function") {
-                var fh = fs.openFile(TIZEN_MIRROR_PATH, "r"); /* NotFoundError, wenn Datei fehlt */
+                var fh = fs.openFile(path, "r"); /* NotFoundError, wenn Datei fehlt */
                 var text = fh.readString();
                 try { fh.close(); } catch (e2) { /* egal */ }
                 done(parseMirror(text));
@@ -515,7 +566,7 @@
             }
         } catch (e) { done(null); return; }
         try {
-            fs.resolve(TIZEN_MIRROR_PATH, function (file) {
+            fs.resolve(path, function (file) {
                 try {
                     file.readAsText(function (text) { done(parseMirror(text)); },
                                     function () { done(null); });
@@ -524,14 +575,24 @@
         } catch (e) { done(null); }
     }
 
-    function tizenMirrorWrite(data, done) {
+    function tizenMirrorRead(done) {
         var fs = null;
         try { fs = (root.tizen && root.tizen.filesystem) || null; } catch (e) { fs = null; }
-        if (!fs) { done(false); return; }
-        var json = JSON.stringify(data);
+        if (!fs) { done(null); return; }
+        var i = 0;
+        (function next() {
+            if (i >= TIZEN_MIRROR_PATHS.length) { done(null); return; }
+            tizenMirrorReadAt(fs, TIZEN_MIRROR_PATHS[i++], function (m) {
+                if (m && m.player_id) { done(m); return; }
+                next();
+            });
+        })();
+    }
+
+    function tizenMirrorWriteAt(fs, path, json, done) {
         try {
             if (typeof fs.openFile === "function") {
-                var fh = fs.openFile(TIZEN_MIRROR_PATH, "w"); /* "w" legt die Datei an */
+                var fh = fs.openFile(path, "w"); /* "w" legt die Datei an */
                 fh.writeString(json);
                 try { fh.close(); } catch (e2) { /* egal */ }
                 done(true);
@@ -539,7 +600,7 @@
             }
         } catch (e) { done(false); return; }
         try {
-            fs.resolve(TIZEN_MIRROR_PATH, function (file) {
+            fs.resolve(path, function (file) {
                 try {
                     file.openStream("w", function (stream) {
                         try {
@@ -552,6 +613,23 @@
                 } catch (e3) { done(false); }
             }, function () { done(false); }, "w");
         } catch (e) { done(false); }
+    }
+
+    function tizenMirrorWrite(data, done) {
+        var fs = null;
+        try { fs = (root.tizen && root.tizen.filesystem) || null; } catch (e) { fs = null; }
+        if (!fs) { done(false); return; }
+        var json = JSON.stringify(data);
+        var i = 0, ok = false;
+        /* In ALLE Speicherorte schreiben — der erste, der funktioniert, ist
+         * Minimum; nur wgt-public ueberlebt aber eine Deinstallation. */
+        (function next() {
+            if (i >= TIZEN_MIRROR_PATHS.length) { done(ok); return; }
+            tizenMirrorWriteAt(fs, TIZEN_MIRROR_PATHS[i++], json, function (r) {
+                if (r) ok = true;
+                next();
+            });
+        })();
     }
 
     function mirrorRead() {
@@ -633,13 +711,18 @@
                                  pwFromUebernahme: ueber.pw || null };
                     }
                     return deviceSeed().then(function (seed) {
-                    if (seedHasUniquePart(seed)) {
-                        /* Stufe 3: deterministisch aus Hardware-Merkmalen */
+                    var uv = seedUniqueValue(seed);
+                    if (uv) {
+                        /* Stufe 3: deterministisch aus Hardware-Merkmalen —
+                         * ID UND Pairing-Passwort. Ein zurueckgesetztes Geraet
+                         * erhaelt damit ohne jeden Speicher dieselben Daten. */
                         return derivePlayerId(seed).then(function (id) {
-                            return { id: id, source: "hw-v1", isNew: true };
+                            return derivePairingPw(uv).then(function (pw) {
+                                return { id: id, source: "hw-v1", isNew: true, pwFromSeed: pw };
+                            });
                         });
                     }
-                    /* Stufe 4: Zufall — wie bisherige App-Versionen */
+                    /* Stufe 4: Zufall — nur wenn das Geraet nichts Eindeutiges liefert */
                     return { id: randomPlayerId(), source: "random", isNew: true };
                     });
                 });
@@ -650,11 +733,11 @@
             if (!get("player_id")) set("player_id", r.id);
             if (r.isNew && r.source) set("player_id_source", r.source);
 
-            var pw = get("pairing_pw") || r.pwFromMirror || r.pwFromUebernahme || null;
+            var pw = get("pairing_pw") || r.pwFromMirror || r.pwFromUebernahme || r.pwFromSeed || null;
             if (!pw) {
                 pw = genPairingPw();
                 set("pairing_pw", pw);
-            } else if (r.pwFromMirror || r.pwFromUebernahme) {
+            } else {
                 set("pairing_pw", pw);
             }
 
@@ -664,10 +747,9 @@
                     return result();
                 }
                 var source = r.source || (get("player_id_source") || "");
-                if (m && m.player_id === r.id && (m.pairing_pw || "") === pw &&
-                    (m.player_id_source || "") === source) {
-                    return result(); /* Spiegel ist bereits aktuell */
-                }
+                /* Immer schreiben: der zweite Speicherort (wgt-public) muss bei
+                 * bestehenden Installationen erst angelegt werden. Nur wenn dort
+                 * eine ANDERE ID steht, bleibt alles unangetastet. */
                 return mirrorWrite({
                     player_id: r.id,
                     pairing_pw: pw,
