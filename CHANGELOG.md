@@ -3,6 +3,17 @@
 Alle Fassungen im Überblick, neueste oben. Jede Fassung ist als `.wgt` auf
 player.smartys.tech (`/download/player_tizen`) ausgeliefert.
 
+## 1.5.199 — ausgeliefert 03.12.2026
+
+- **Player-ID und Pairing-Passwort deterministisch aus der Geräte-DUID** (Fallback
+  Seriennummer): beide Werte bleiben bei Update und Neuinstallation gleich, kein
+  neues Pairing pro Gerät; zusätzlich Spiegel auf `wgt-private` + `wgt-public`
+- **Live-HLS auf Tizen 9 über hls.js**: Xtream antwortet per 302 auf einen anderen
+  Host, die Segment-URLs sind relativ — der native Player bekam dadurch 403
+- **Passwortfeld per OK fokussierbar** — die Tastatur öffnet direkt auf der Box
+- `geraet.js`-Vorlage ohne feste ID (verhindert identische Player-IDs auf allen Geräten)
+- Versionsstand im Paket: `config.xml` 1.5.199 = `js/app.js` `APP_VERSION` 1.5.199
+
 ## 1.5.192 — ausgeliefert 02.12.2026
 
 - **Einstellungen als Kachel-Startseite**: Bild & Bedienung, Verbindung & Inhalte,
