@@ -80,7 +80,7 @@
 
 var PANEL = "https://panel.smartys.tech";
 var FAV_CAT = "__fav__";   /* Sonderwert fuer den Favoriten-Eintrag */
-var APP_VERSION = "1.5.201";
+var APP_VERSION = "1.5.202";
 
 /* Version dynamisch aus dem Paket lesen (config.xml) - nie wieder "1.5.61 webOS".
    Faellt bei Fehler auf APP_VERSION zurueck. */
@@ -371,6 +371,35 @@ function lsSet(key, val) {
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
 }
 function lsDel(key) { try { localStorage.removeItem(key); } catch (e) {} }
+
+/* 1.5.202: Fortsetzen robuster. Die Position hing an EINEM grossen
+   localStorage-Objekt (resume__<profil>): schlaegt ein Schreibvorgang fehl
+   (Quota / zu grosses Objekt), ist der Film beim naechsten Start still "von
+   vorne". Zusaetzlich wird der zuletzt gesehene Titel als kleiner
+   Einzeleintrag gesichert (resume_last__<profil>); die grosse Liste wird auf
+   300 Eintraege begrenzt. */
+function resumeSetzen(key, ms, titel) {
+    if (!key || !(ms > 0)) return;
+    state.resume[key] = ms;
+    var keys = [], k;
+    for (k in state.resume) if (state.resume.hasOwnProperty(k)) keys.push(k);
+    if (keys.length > 300) {
+        for (var i = 0; i < keys.length - 300; i++) delete state.resume[keys[i]];
+    }
+    lsSet(profileScope("resume"), state.resume);
+    lsSet(profileScope("resume_last"), { k: key, ms: ms, n: titel || "", t: Date.now() });
+    if (typeof tel1 === "function") tel1("RESUME-SET " + key + "=" + ms);
+}
+
+function resumeHolen(key) {
+    var ms = (state.resume && state.resume[key]) || 0;
+    if (!ms) {
+        var last = lsGet(profileScope("resume_last"), null);
+        if (last && last.k === key && last.ms > 0) ms = last.ms;
+    }
+    if (typeof tel1 === "function") tel1("RESUME-GET " + key + "=" + ms);
+    return ms;
+}
 
 function profileScope(base) { return base + "__" + state.activeProfile; }
 
@@ -3899,7 +3928,7 @@ function movieYear(m) {
 function openMovieDetail(m) {
     show("view-movie-detail");
     var el = document.getElementById("movie-detail");
-    var resumePos = state.resume["vod:movie:" + m.stream_id] || 0;   /* 1.5.15: gleicher Schluessel wie Speichern */
+    var resumePos = resumeHolen("vod:movie:" + m.stream_id);   /* 1.5.202: mit Rueckfall auf resume_last */
     var canResume = resumePos > 30000;
     var rating = m.rating_5based && +m.rating_5based > 0 ? '★ ' + (+m.rating_5based).toFixed(1) : "";
     el.innerHTML = '<div class="detail-hero"><img id="hero-img" src="' + esc(m.stream_icon || "") + '" loading="lazy" decoding="async" alt=""><div class="hero-shade"></div></div>' +
@@ -4617,8 +4646,7 @@ function startPlayback() {
     if (cb.kind === "vod") {
         video.ontimeupdate = function () {
             if (video.currentTime > 5) {
-                state.resume[cb.channelId] = Math.floor(video.currentTime * 1000);
-                lsSet(profileScope("resume"), state.resume);
+                resumeSetzen(cb.channelId, Math.floor(video.currentTime * 1000), cb.title);
             }
             /* Abspann-Rueckfrage: 5 s vor Schluss fragen, statt stumm zur
                naechsten Folge zu springen. Zurueck-Taste bricht ab. */
@@ -4628,6 +4656,10 @@ function startPlayback() {
                 state.creditsShown = true;
                 showCreditsHint();
             }
+        };
+        /* 1.5.202: auch beim Pausieren/Verlassen sichern */
+        video.onpause = function () {
+            if (video.currentTime > 5) resumeSetzen(cb.channelId, Math.floor(video.currentTime * 1000), cb.title);
         };
         video.onended = function () {
             delete state.resume[cb.channelId];
@@ -4753,7 +4785,7 @@ function startSeason(show, seasonKey, episodes) {
     var start = 0;
     for (var i = 0; i < state.queue.length; i++) {
         var item = state.queue[i];
-        var gesehen = state.resume["vod:series:" + item.id] || 0;
+        var gesehen = resumeHolen("vod:series:" + item.id);
         if (gesehen < 60000) { start = i; break; }
     }
     state.queueIdx = start;
@@ -4784,7 +4816,7 @@ window.frageFortsetzen = function (titel, ms, weiterFn, vorneFn) {
 function playQueueItem() {
     var item = state.queue[state.queueIdx];
     if (!item) { state.queue = []; state.queueIdx = -1; show("view-home"); return; }
-    var pos = state.resume["vod:series:" + item.id] || 0;
+    var pos = resumeHolen("vod:series:" + item.id);
     if (pos < 30000) pos = 0;
     /* 1.5.15: gespeicherte Position abfragen, nicht stumm weiterspielen. */
     if (pos >= 30000) {

@@ -3,6 +3,19 @@
 Alle Fassungen im Überblick, neueste oben. Jede Fassung ist als `.wgt` auf
 player.smartys.tech (`/download/player_tizen`) ausgeliefert.
 
+## 1.5.202 — 04.12.2026
+
+- **Player wieder randlos**: die generische View-Polsterung (12 px oben/unten,
+  24 px links/rechts) legte einen schwarzen Rahmen um den Film — der Player
+  bekommt jetzt `padding: 0`, das Videoformat bleibt erhalten (`object-fit: contain`).
+- **Fortsetzen robuster**: Position wird zusätzlich beim Pausieren und beim
+  Verlassen gesichert, und neben `resume__<profil>` liegt ein kleiner
+  Einzeleintrag `resume_last__<profil>`. Ein fehlgeschlagener Schreibvorgang am
+  großen Objekt kostet damit nicht mehr die Position ("Film beginnt von vorne").
+  Die Fortsetzen-Liste wird auf 300 Einträge begrenzt (kein Quota-Stau).
+- Film- und Serien-Detail lesen die Position über denselben Rückfall.
+- Versionsstand im Paket: `config.xml` 1.5.202 = `js/app.js` `APP_VERSION` 1.5.202
+
 ## 1.5.201 — 04.12.2026
 
 - **Suchfelder wieder per Fernbedienung erreichbar** (Live-TV, Filme, Serien):

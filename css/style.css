@@ -1016,6 +1016,12 @@ html[dir="rtl"] .epg-time, html[dir="rtl"] .ch-epg b { direction: ltr; unicode-b
 #view-player .credits-hint     { font-size: 24px; }
 #view-player .player-topbar .btn-ghost { font-size: 26px; }
 
+/* 1.5.202: Der Player sitzt in einer .view - deren Polsterung (12px oben/unten,
+   24px links/rechts) legt einen schwarzen Rahmen um den Film ("kein Vollbild").
+   Player randlos; Videoformat bleibt erhalten. */
+#view-player { padding: 0; }
+#view-player .video { width: 100%; height: 100%; object-fit: contain; object-position: center; }
+
 /* --- Kacheln im Einstellungs-Startbildschirm ------------------------- */
 #view-settings .set-tiles { display: flex; flex-wrap: wrap; margin: 0 -9px; }
 #view-settings .set-tile {
