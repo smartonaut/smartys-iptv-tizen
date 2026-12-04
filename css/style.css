@@ -169,6 +169,25 @@ html, body {
 }
 .search:focus { outline: 2px solid #FFC94D; }
 
+/* --- Suche als Fernbedienungs-Ziel (v1.5.201) -----------------------
+   Das Suchfeld lag zwischen Tab-Zeile und Listen, war aber kein Ziel der
+   Pfeil-Navigation. Jetzt ist die Zeile drumherum das Ziel und zeigt den
+   Fokus sichtbar; OK oeffnet das Feld. */
+.search-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+    border-radius: 14px;
+    border: 2px solid transparent;
+    outline: none;
+}
+.search-row:focus, .search-row:focus-within {
+    border-color: #FFC94D;
+    box-shadow: 0 0 0 3px rgba(255, 201, 77, 0.22);
+}
+
+
 .columns { display: flex; flex: 1; width: 100%; overflow: hidden; }
 
 .sidebar {

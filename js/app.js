@@ -80,7 +80,7 @@
 
 var PANEL = "https://panel.smartys.tech";
 var FAV_CAT = "__fav__";   /* Sonderwert fuer den Favoriten-Eintrag */
-var APP_VERSION = "1.5.199";
+var APP_VERSION = "1.5.201";
 
 /* Version dynamisch aus dem Paket lesen (config.xml) - nie wieder "1.5.61 webOS".
    Faellt bei Fehler auf APP_VERSION zurueck. */
@@ -6654,6 +6654,7 @@ function init() {
     window.fokusGruppe = function (el) {
         if (!el || el === document.body) return null;
         if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") return "search";
+        if (el.classList && el.classList.contains("search-row")) return "search";
         if (el.closest(".menu-overlay:not(.hidden)")) return "menu";
         if (el.closest(".tabs")) return "tabs";
         if (el.closest(".topbar-right")) return "topbar";
@@ -6669,7 +6670,7 @@ function init() {
     window.fokusListe = function (gruppe) {
         var sel = {
             tabs: ".tabs .tab",
-            search: ".pane:not(.hidden) .search",
+            search: ".pane:not(.hidden) .search-row",
             topbar: ".topbar-right button",
             cats: "#live-categories .cat",
             chans: "#live-channels .ch",
@@ -6728,6 +6729,13 @@ function init() {
            wandern - genau das, was Smarty vermisst hat. */
         if (gruppe0 === "tabs" || gruppe0 === "topbar") {
             if (gruppe0 === "topbar" && delta < 0) delta = -1;
+            /* 1.5.201: unter der Tab-Zeile liegt die Suchzeile - ein Druck
+               nach unten fuehrt genau dorthin (vorher war sie nur mit dem
+               Zeiger erreichbar). */
+            if (gruppe0 === "tabs" && delta > 0) {
+                var sl0 = fokusListe("search");
+                if (sl0.length) { fokusSetzen(sl0[0]); return true; }
+            }
             var ziel0 = gruppe0 === "topbar" ? "tabs"
                 : (state.tab === "cam") ? "cam"
                 : (state.tab === "live" || !state.tab) ? "cats" : "vcats";
@@ -6743,9 +6751,24 @@ function init() {
         if (!gruppe) return ersterFokus() || true;   /* true = Taste verbraucht */
         var liste = fokusListe(gruppe);
         if (!liste.length) return false;
+        /* 1.5.201: die Suchzeile ist eine eigene Stufe zwischen Tab-Leiste
+           und Inhalt: hoch -> Tabs, runter -> Liste. */
+        if (gruppe === "search") {
+            if (delta < 0) {
+                fokusSetzen(document.querySelector(".tabs .tab.active") || document.querySelector(".tabs .tab"));
+            } else {
+                var slz = fokusListe((state.tab === "live" || !state.tab) ? "chans" : "grid");
+                if (slz.length) fokusSetzen(slz[0]);
+            }
+            return true;
+        }
         var i = liste.indexOf(el);
         if (i < 0) { fokusSetzen(delta > 0 ? liste[0] : liste[liste.length - 1]); return true; }
         var ziel = i + delta;
+        if (delta < 0 && i === 0 && (gruppe === "cats" || gruppe === "vcats")) {
+            var slu = fokusListe("search");
+            if (slu.length) { fokusSetzen(slu[0]); return true; }
+        }
         if (ziel < 0 || ziel >= liste.length) {
             /* Am Rand der Spalte: in die naechste Zeile wechseln.
                WICHTIG (1.5.1): das Suchfeld ist Absicht NICHT mehr Teil der
@@ -6871,9 +6894,11 @@ function init() {
             var bz = bi + delta;
             if (bz >= 0 && bz < bl.length) { fokusSetzen(bl[bz]); return true; }
             if (delta > 0) {
-                /* rechts am Rand: in das Suchfeld des aktiven Pane */
-                var sf = document.querySelector(".pane:not(.hidden) .search");
-                if (sf) { fokusSetzen(sf); return true; }
+                /* 1.5.201: rechts endet die Topbar. Der fruehere Sprung ins
+                   Suchfeld war wirkungslos: die Regel "Rechts verlaesst das
+                   Feld" hat den Fokus im selben Tastendruck wieder auf die
+                   Topbar zurueckgeholt. Die Suche haengt jetzt in der
+                   Senkrechten (Tabs -> Suche -> Liste). */
                 return true;
             }
             var t0 = fokusListe("tabs");
@@ -6904,6 +6929,14 @@ function init() {
         if (gruppe0 === "grid") return navGrid(state.tab === "series" ? "series" : "movies", delta, false);
         var el = document.activeElement;
         var gruppe = fokusGruppe(el);
+        /* 1.5.201: aus der Suchzeile nach rechts in die Topbar-Knoepfe */
+        if (gruppe === "search") {
+            if (delta > 0) {
+                var tbs = fokusListe("topbar");
+                if (tbs.length) fokusSetzen(tbs[0]);
+            }
+            return true;
+        }
         var reihenfolge = gruppe === "menu" ? ["menu"]
             : (state.tab === "cam") ? ["tabs", "cam"]
             : (state.tab === "live" || !state.tab) ? ["tabs", "cats", "chans"]
@@ -7012,6 +7045,20 @@ function init() {
             var l = fokusListe(ziel);
             if (l.length) fokusSetzen(l[0]);
         }
+    }, true);
+
+    /* 1.5.201: OK auf der Suchzeile legt den Fokus ins Feld - erst damit
+       oeffnet das Geraet die Bildschirmtastatur. */
+    document.addEventListener("keydown", function (e) {
+        if (e.keyCode !== 13 && e.keyCode !== 29443) return;
+        var el = document.activeElement;
+        if (!el || !el.classList || !el.classList.contains("search-row")) return;
+        var feld = null;
+        try { feld = el.querySelector("input, textarea"); } catch (errF) {}
+        if (!feld) return;
+        e.preventDefault();
+        e.stopPropagation();
+        try { feld.focus(); } catch (errG) {}
     }, true);
 
     /* Menue-Buttons: Enter explizit behandeln und die Propagierung

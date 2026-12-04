@@ -110,7 +110,7 @@ function tel1(m) { _telQ.push(m); if (_telQ.length >= 10) tel(); setTimeout(tel,
 
 var SEL = '[tabindex="0"], button, input, select, textarea, a[href], ' +
               '.cat, .ch, .grp-row, .grp-btn, .menu-item, .tab, .settings-row, ' +
-              '.grid-item, .epg-prog, .menu-btn, [role="button"]';
+              '.grid-item, .epg-prog, .menu-btn, .search-row, [role="button"]';
 
     function sichtbar(e) {
         if (!e || e.disabled || e.type === 'hidden') return false;
@@ -145,7 +145,7 @@ var SEL = '[tabindex="0"], button, input, select, textarea, a[href], ' +
     /* Zeilen/Boxen mit Eingabefeld fokussierbar machen - ohne das waeren
        die Felder nicht erreichbar, weil sie selbst uebersprungen werden. */
     function zeilenAktivieren() {
-        var rows = document.querySelectorAll('.settings-row, #jf-form > div, .unlock-box, #pin-form > div, .pane-head');
+        var rows = document.querySelectorAll('.settings-row, #jf-form > div, .unlock-box, #pin-form > div, .search-row');
         var gesetzt = 0;
         var gesetzt = 0;
         for (var i = 0; i < rows.length; i++) {
@@ -261,7 +261,7 @@ var SEL = '[tabindex="0"], button, input, select, textarea, a[href], ' +
         var t = ev.target;
         if (!t || (t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA')) return;
         var zeile = null;
-        try { zeile = t.closest ? t.closest('.settings-row, .unlock-box, .jf-buttons') : null; } catch (eFO) {}
+        try { zeile = t.closest ? t.closest('.settings-row, .unlock-box, .jf-buttons, .search-row') : null; } catch (eFO) {}
         setTimeout(function () {
             if (document.activeElement === document.body && zeile) fokussiere(zeile);
         }, 60);
@@ -328,6 +328,43 @@ var SEL = '[tabindex="0"], button, input, select, textarea, a[href], ' +
         /* Player und Kamera-Wand behalten ihre eigenen Pfeil-Funktionen */
         if (st.currentView === 'view-player' || st.camWall) return;
 
+        /* ---- 1.5.201: Suchzeile als feste Stufe -----------------------
+           Geometrisch liegt die Suchzeile weit rechts oben und wurde von
+           der Pfeil-Navigation nie erreicht ("komme nicht auf die Suche").
+           Deshalb hier fest verdrahtet, in beiden Richtungen:
+             Tab-Zeile --runter--> Suche --runter--> Sender/Raster
+             Sender/Raster --hoch--> Suche --hoch--> Tab-Zeile
+           Das Feld selbst bleibt uebersprungen; OK auf der Zeile oeffnet
+           es samt Tastatur (Block weiter unten). */
+        var srow = document.querySelector(".pane:not(.hidden) .search-row");
+        if (srow && sichtbar(srow)) {
+            var aeS = document.activeElement;
+            var inSuchFeld = aeS && (aeS.tagName === "INPUT" || aeS.tagName === "TEXTAREA") &&
+                aeS.closest && aeS.closest(".search-row");
+            var istTab = aeS && aeS.classList && aeS.classList.contains("tab");
+            var zielTab = function () {
+                return document.querySelector(".tabs .tab.active") || document.querySelector(".tabs .tab");
+            };
+            var zielListe = function () {
+                var l = document.querySelector(".pane:not(.hidden) .ch");
+                if (!l) l = document.querySelector(".pane:not(.hidden) .grid-item");
+                return l;
+            };
+            var fest = false;
+            if (k === 40 && istTab) { fokussiere(srow); fest = true; }
+            else if (aeS === srow && k === 38) { var tA = zielTab(); if (tA) { fokussiere(tA); fest = true; } }
+            else if (aeS === srow && k === 40) { var lA = zielListe(); if (lA) { fokussiere(lA); fest = true; } }
+            else if (k === 38 && inSuchFeld) {
+                try { aeS.blur(); } catch (eBf) {}
+                var tB = zielTab(); if (tB) { fokussiere(tB); fest = true; }
+            }
+            else if (k === 38 && aeS && aeS.classList && aeS.classList.contains("cat")) {
+                var catsS = Array.prototype.slice.call(document.querySelectorAll(".pane:not(.hidden) .sidebar .cat")).filter(sichtbar);
+                if (catsS.length && catsS[0] === aeS) { fokussiere(srow); fest = true; }
+            }
+            if (fest) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+        }
+
         var ae = document.activeElement;
         var imFeld = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
 
@@ -338,7 +375,7 @@ var SEL = '[tabindex="0"], button, input, select, textarea, a[href], ' +
                 /* Weiter geht es von der ZEILE aus, in der das Feld liegt -
                    das Feld selbst ist kein Navigationsziel mehr. */
                 var zeile = null;
-                try { zeile = ae.closest ? ae.closest('.settings-row, #jf-form > div, .unlock-box, #pin-form > div') : null; } catch (eC) {}
+                try { zeile = ae.closest ? ae.closest('.settings-row, #jf-form > div, .unlock-box, #pin-form > div, .search-row') : null; } catch (eC) {}
                 if (!zeile) zeile = lastNav;
                 try { ae.blur(); } catch (eB) {}
                 ev.preventDefault();
@@ -360,7 +397,6 @@ var SEL = '[tabindex="0"], button, input, select, textarea, a[href], ' +
         ev.stopImmediatePropagation();
         navBy(k);
     }, true);
-})();
 
 
 /* Sichtbar-Schalter im Entschluesseln-Screen + Diagnosezeile */
@@ -401,6 +437,7 @@ window.addEventListener('load', function () {
         }, true);
     }
 });
+})();
 
 
 /* ============================================================

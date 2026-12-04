@@ -3,6 +3,21 @@
 Alle Fassungen im Überblick, neueste oben. Jede Fassung ist als `.wgt` auf
 player.smartys.tech (`/download/player_tizen`) ausgeliefert.
 
+## 1.5.201 — 04.12.2026
+
+- **Suchfelder wieder per Fernbedienung erreichbar** (Live-TV, Filme, Serien):
+  die Suchzeile ist jetzt eine feste Stufe der Pfeil-Navigation —
+  Tab-Zeile → runter → Suche → runter → Sender/Raster, und zurück.
+  Vorher war das Feld nur mit der Maus/Magic Remote zu treffen.
+- **OK auf der Suchzeile öffnet das Feld samt Bildschirmtastatur**
+  (das Feld selbst bleibt aus der Pfeil-Kette, damit die Tastatur nicht
+  beim Durchlaufen aufgeht).
+- **Shim:** `.settings-row`/Zeilen bekamen nie ein `tabindex` — der
+  Lade-Handler stand außerhalb des Moduls (ReferenceError). Damit waren
+  auch die Suchzeilen kein Ziel; behoben.
+- Suchzeile hat einen sichtbaren Fokus-Rahmen.
+- Versionsstand im Paket: `config.xml` 1.5.201 = `js/app.js` `APP_VERSION` 1.5.201
+
 ## 1.5.199 — ausgeliefert 03.12.2026
 
 - **Player-ID und Pairing-Passwort deterministisch aus der Geräte-DUID** (Fallback
