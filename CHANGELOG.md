@@ -3,6 +3,22 @@
 Alle Fassungen im Überblick, neueste oben. Jede Fassung ist als `.wgt` auf
 player.smartys.tech (`/download/player_tizen`) ausgeliefert.
 
+## 1.5.203 — 05.12.2026
+
+- **Beschreibung zu (fast) jedem Film**: der Anbieter liefert bei den meisten
+  Titeln keinen Plot. Das Panel-Backend (`/api/v1/meta/search`) holt jetzt TMDB
+  auf Deutsch (Standardtext) und OMDb/IMDb als zweite Quelle; serverseitig 7 Tage
+  gecacht, in der App zusätzlich pro Titel im `localStorage` (max. 300).
+  Release-Namen werden vorher gesäubert (`Film.Name.GERMAN.2023.1080p.WEB-DL` →
+  `Film Name`).
+- **Kein QR-Code mehr** für IMDb/Filmstarts: die Knöpfe heißen **„Beschreibung"**
+  (Standard, TMDB deutsch) und **„IMDb"** (Note, Stimmen, Metascore, FSK,
+  Laufzeit, Regie, Besetzung) und schalten die Quelle direkt im Detail um.
+  Der gerade aktive Knopf ist hervorgehoben.
+- Info-Chips (Note, Genres, Laufzeit) werden aus den Metadaten gefüllt, wenn der
+  Anbieter keine liefert; Backdrop kommt von TMDB.
+- Versionsstand im Paket: `config.xml` 1.5.203 = `js/app.js` `APP_VERSION` 1.5.203
+
 ## 1.5.202 — 04.12.2026
 
 - **Player wieder randlos**: die generische View-Polsterung (12 px oben/unten,
@@ -30,16 +46,6 @@ player.smartys.tech (`/download/player_tizen`) ausgeliefert.
   auch die Suchzeilen kein Ziel; behoben.
 - Suchzeile hat einen sichtbaren Fokus-Rahmen.
 - Versionsstand im Paket: `config.xml` 1.5.201 = `js/app.js` `APP_VERSION` 1.5.201
-
-## 1.5.200 — 04.12.2026
-
-- **Keine zweiten Anbieter-Verbindungen waehrend der Wiedergabe**: `loadXmltv`
-  pausiert, solange ein Stream laeuft, und holt nach dem Stoppen nach;
-  Zap-Prefetch (Warm-Up) nur ohne laufende Wiedergabe; `loadAll(hintergrund)`
-  waehrend der Wiedergabe ausgesetzt.
-- Grund: der Anbieter erlaubt **einen** Anschluss pro Line — jede Parallel-Anfrage
-  kappte den laufenden Film nach 20-40 s.
-- Versionsstand im Paket: `config.xml` 1.5.200 = `js/app.js` `APP_VERSION` 1.5.200
 
 ## 1.5.199 — ausgeliefert 03.12.2026
 

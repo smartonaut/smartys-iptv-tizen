@@ -1064,3 +1064,6 @@ html[dir="rtl"] .epg-time, html[dir="rtl"] .ch-epg b { direction: ltr; unicode-b
 /* Fokus auf der Passwort-Box sichtbar machen: ohne Rahmen sieht man am TV
    nicht, wo der Fokus steht (Sicherheits-Passwort-Feld unerreichbar). */
 .unlock-box:focus { outline: 3px solid #FFC94D; outline-offset: 4px; border-radius: 12px; }
+
+/* 1.5.203: Quellenzeile/Regie/Cast unter der Beschreibung */
+.detail-desc .detail-sub { color: #8FA3C8; font-size: 18px; margin-top: 8px; }

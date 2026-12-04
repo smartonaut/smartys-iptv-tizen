@@ -80,7 +80,7 @@
 
 var PANEL = "https://panel.smartys.tech";
 var FAV_CAT = "__fav__";   /* Sonderwert fuer den Favoriten-Eintrag */
-var APP_VERSION = "1.5.202";
+var APP_VERSION = "1.5.203";
 
 /* Version dynamisch aus dem Paket lesen (config.xml) - nie wieder "1.5.61 webOS".
    Faellt bei Fehler auf APP_VERSION zurueck. */
@@ -3925,9 +3925,101 @@ function movieYear(m) {
     return mm ? mm[1] : "";
 }
 
+/* =====================================================================
+ * 1.5.203: Beschreibung und IMDb-Infos ohne QR-Code.
+ * Der Anbieter liefert bei den meisten Titeln keinen Plot. Das Panel-Backend
+ * (/api/v1/meta/search) holt TMDB auf Deutsch (Standardtext) und OMDb/IMDb
+ * (zweite Quelle). Beides wird 7 Tage serverseitig gecacht, hier zusaetzlich
+ * pro Titel im localStorage - ein erneutes Oeffnen ist sofort da.
+ * ===================================================================== */
+var __mdMeta = null, __mdQuelle = "standard", __mdFilm = null;
+
+function metaSauber(t) {
+    var s = String(t || "");
+    s = s.replace(/\.(mkv|mp4|avi|ts|m2ts)$/i, "");
+    s = s.replace(/\[[^\]]*\]/g, " ").replace(/\([^)]*\)/g, " ");
+    s = s.replace(/\b(19|20)\d{2}\b/g, " ");
+    s = s.replace(/\b\d{3,4}[pi]\b/gi, " ");                                  /* 1080p, 720p, 576i */
+    s = s.replace(/\b(4k|uhd|fhd|hd|sd|hevc|avc|x264|x265|h264|h265|hdr|10bit|aac|ac3|eac3|dts|ddp|web|webrip|web-dl|webdl|bluray|bdrip|brrip|hdrip|dvdrip|hdtv|remux|dl|ml|hq|fs|ger|german|deutsch|english|eng|sub|subbed|dub|dubbed|uncut|extended|remastered|retail|proper|repack|multi|internal|sample|cam|ts|complete)\b/gi, " ");
+    s = s.replace(/[_\.\+]+/g, " ").replace(/\s{2,}/g, " ");
+    return s.replace(/^[\s\-–—,;]+|[\s\-–—,;]+$/g, "");
+}
+
+function metaLaden(m, cb) {
+    var name = metaSauber(m.name);
+    if (!name) { cb(null); return; }
+    var jahr = movieYear(m) || "";
+    var key = (name.toLowerCase() + "|" + jahr);
+    var cache = lsGet("meta_cache", {});
+    if (cache[key]) { cb(cache[key]); return; }
+    var url = PANEL + "/api/v1/meta/search?title=" + encodeURIComponent(name) +
+              (jahr ? "&year=" + encodeURIComponent(jahr) : "");
+    httpGetJson(url, {}, 12000).then(function (d) {
+        if (!d) { cb(null); return; }
+        cache[key] = d;
+        var keys = [];
+        for (var k in cache) if (cache.hasOwnProperty(k)) keys.push(k);
+        if (keys.length > 300) { for (var i = 0; i < keys.length - 300; i++) delete cache[keys[i]]; }
+        lsSet("meta_cache", cache);
+        cb(d);
+    }).catch(function () { cb(null); });
+}
+
+/* Zeichnet die Beschreibung fuer die aktuell gewaehlte Quelle. */
+function mdZeichnen() {
+    var desc = document.getElementById("md-desc");
+    if (!desc) return;
+    var meta = __mdMeta;
+    var t = (meta && meta.tmdb) || {}, o = (meta && meta.omdb) || {};
+    var quelle = __mdQuelle;
+
+    if (!meta) {
+        desc.textContent = "Beschreibung wird geladen…";
+    } else if (quelle === "imdb" && (o.plot || o.imdb_rating)) {
+        var kopf = [];
+        if (o.imdb_rating && o.imdb_rating !== "N/A") kopf.push("IMDb " + o.imdb_rating + (o.imdb_votes && o.imdb_votes !== "N/A" ? " · " + o.imdb_votes : ""));
+        if (o.metascore && o.metascore !== "N/A") kopf.push("Metascore " + o.metascore);
+        if (o.rated && o.rated !== "N/A") kopf.push(String(o.rated));
+        if (o.runtime && o.runtime !== "N/A") kopf.push(String(o.runtime));
+        desc.innerHTML =
+            (kopf.length ? '<div class="chips">' + kopf.map(function (x) { return '<span class="chip">' + esc(x) + '</span>'; }).join("") + '</div>' : "") +
+            (o.plot ? '<p>' + esc(o.plot) + '</p>' : '<p>IMDb hat zu diesem Titel keinen Text.</p>') +
+            (o.director && o.director !== "N/A" ? '<p class="detail-sub">Regie: ' + esc(o.director) + '</p>' : "") +
+            (o.actors && o.actors !== "N/A" ? '<p class="detail-sub">Mit: ' + esc(o.actors) + '</p>' : "") +
+            (o.awards && o.awards !== "N/A" ? '<p class="detail-sub">' + esc(o.awards) + '</p>' : "");
+    } else if (t.overview) {
+        desc.innerHTML =
+            (t.tagline ? '<div class="tagline">' + esc(t.tagline) + '</div>' : "") +
+            '<p>' + esc(t.overview) + '</p>' +
+            '<p class="detail-sub">Quelle: TMDB (deutsch)</p>';
+    } else if (o.plot) {
+        desc.innerHTML = '<p>' + esc(o.plot) + '</p><p class="detail-sub">Quelle: IMDb (OMDb)</p>';
+    } else {
+        desc.textContent = "Keine Beschreibung zu diesem Titel gefunden.";
+    }
+
+    /* Knoepfe markieren, welche Quelle gerade zu sehen ist */
+    var bf = document.getElementById("md-fs"), bi = document.getElementById("md-imdb");
+    if (bf) bf.style.opacity = (quelle === "standard") ? "1" : ".5";
+    if (bi) bi.style.opacity = (quelle === "imdb") ? "1" : ".5";
+
+    /* Info-Chips ergaenzen, wenn der Anbieter keine geliefert hat */
+    var box = document.getElementById("md-info");
+    if (box && !box.innerHTML.trim()) {
+        var teile = [];
+        var note = (t.vote_average && +t.vote_average > 0) ? (+t.vote_average).toFixed(1) : (o.imdb_rating && o.imdb_rating !== "N/A" ? o.imdb_rating : "");
+        if (note) teile.push('<span class="chip chip-imdb">★ ' + esc(String(note)) + '</span>');
+        (t.genres || []).slice(0, 2).forEach(function (g) { teile.push('<span class="chip">' + esc(g) + '</span>'); });
+        if (t.runtime) teile.push('<span class="chip">' + Math.floor(t.runtime / 60) + " h " + (t.runtime % 60) + " min</span>");
+        else if (o.runtime && o.runtime !== "N/A") teile.push('<span class="chip">' + esc(String(o.runtime)) + '</span>');
+        if (teile.length) box.innerHTML = teile.join("");
+    }
+}
+
 function openMovieDetail(m) {
     show("view-movie-detail");
     var el = document.getElementById("movie-detail");
+    __mdMeta = null; __mdQuelle = "standard"; __mdFilm = m;   /* 1.5.203 */
     var resumePos = resumeHolen("vod:movie:" + m.stream_id);   /* 1.5.202: mit Rueckfall auf resume_last */
     var canResume = resumePos > 30000;
     var rating = m.rating_5based && +m.rating_5based > 0 ? '★ ' + (+m.rating_5based).toFixed(1) : "";
@@ -3940,8 +4032,8 @@ function openMovieDetail(m) {
         '<button class="btn-primary" id="md-play">' + (canResume ? '▶ Fortsetzen' : '▶ Abspielen') + '</button>' +
         (canResume ? '<button class="btn-ghost" id="md-restart">↺ Von vorne</button>' : '') +
         '<button class="btn-ghost" id="md-trailer" style="display:none">▶ Trailer</button>' +
+        '<button class="btn-ghost" id="md-fs">Beschreibung</button>' +
         '<button class="btn-ghost" id="md-imdb">IMDb</button>' +
-        '<button class="btn-ghost" id="md-fs">Filmstarts</button>' +
         '<button class="btn-ghost" id="md-watch">' + (watchHas("movie", m.stream_id) ? '✓ Gemerkt' : '☆ Merken') + '</button>' +
         '<button class="btn-ghost" id="md-fav">' + (state.favorites["movie:" + m.stream_id] ? '★ Favorit' : '☆ Favorit') + '</button>' +
         '</div>' +
@@ -3981,18 +4073,13 @@ function openMovieDetail(m) {
         delete state.resume["vod:movie:" + m.stream_id]; lsSet(profileScope("resume"), state.resume);
         playVod(movieUrl(m.stream_id, m.container_extension || "mp4"), m.name, "vod:movie:" + m.stream_id, 0);
     };
-    /* Nur Verweise, kein Scraping (filmstarts.de sperrt /suchen/ per robots.txt) */
-    document.getElementById("md-imdb").onclick = function () {
-        var imdbId = this.getAttribute("data-imdb-id");
-        if (imdbId) {
-            showQrOverlay("IMDb — " + m.name, "https://www.imdb.com/title/" + imdbId + "/");
-        } else {
-            var q = encodeURIComponent(m.name + (movieYear(m) ? " " + movieYear(m) : ""));
-            showQrOverlay("IMDb — " + m.name, "https://www.imdb.com/find/?q=" + q);
-        }
-    };
+    /* 1.5.203: Quelle umschalten statt QR-Code. Standard = Beschreibung
+       (TMDB, deutsch), IMDb = OMDb-Text mit Note, Metascore, Regie, Cast. */
     document.getElementById("md-fs").onclick = function () {
-        showQrOverlay("Filmstarts — " + m.name, "https://www.filmstarts.de/suche/?q=" + encodeURIComponent(m.name));
+        __mdQuelle = "standard"; mdZeichnen();
+    };
+    document.getElementById("md-imdb").onclick = function () {
+        __mdQuelle = "imdb"; mdZeichnen();
     };
     document.getElementById("md-watch").onclick = function () {
         watchToggle("movie", m);
@@ -4044,40 +4131,26 @@ function openMovieDetail(m) {
         })();
     }
 
-    if (m.tmdb) {
-        fetchTmdbMovie(m.tmdb).then(function (meta) {
-            if (meta && meta.backdrop_path) {
+    /* 1.5.203: Beschreibung immer holen - vom Anbieter kommt sie meist nicht.
+       TMDB (deutsch) ist der Standardtext, IMDb/OMDb die zweite Quelle. */
+    metaLaden(m, function (d) {
+        if (!__mdFilm || __mdFilm.stream_id !== m.stream_id) return;   /* Detail schon gewechselt */
+        __mdMeta = d;
+        mdZeichnen();
+        try {
+            if (d && d.tmdb && d.tmdb.backdrop_path) {
                 var hero = document.getElementById("hero-img");
-                if (hero && meta.backdrop_path) hero.src = "https://image.tmdb.org/t/p/w1280" + meta.backdrop_path;
-            }
-            if (meta && meta.overview) {
-                var chips = [];
-                var infoBox = document.getElementById("md-info");
-                /* Bewertung: Provider-Wertung (get_vod_info) hat Vorrang,
-                   sonst TMDB-Bewertung (vote_average, 10er-Skala) */
-                if (infoBox && infoBox.innerHTML === "" && +meta.vote_average > 0) {
-                    infoBox.innerHTML = '<span class="chip chip-imdb">★ ' + (+meta.vote_average).toFixed(1) + '</span>' +
-                        '<span class="chip">' + esc((meta.genres || []).map(function (g) { return g.name || g; })[0] || "") + '</span>' +
-                        (meta.runtime ? '<span class="chip">' + meta.runtime + ' min</span>' : "") +
-                        '<span class="chip">TMDB</span>';
-                    if (meta.imdb_id) {
-                        var impBtn = document.getElementById("md-imdb");
-                        if (impBtn) impBtn.setAttribute("data-imdb-id", meta.imdb_id);
-                    }
+                if (hero && !hero.getAttribute("data-meta")) {
+                    hero.src = "https://image.tmdb.org/t/p/w1280" + d.tmdb.backdrop_path;
+                    hero.setAttribute("data-meta", "1");
                 }
-                if (meta.runtime) chips.push(meta.runtime + " Min");
-                (meta.genres || []).slice(0, 3).forEach(function (g) { chips.push(g.name || g); });
-                document.getElementById("md-desc").innerHTML =
-                    (meta.tagline ? '<div class="tagline">' + esc(meta.tagline) + '</div>' : '') +
-                    (chips.length ? '<div class="chips">' + chips.map(function (c) { return '<span class="chip">' + esc(c) + '</span>'; }).join("") + '</div>' : '') +
-                    '<p>' + esc(meta.overview) + '</p>';
-            } else {
-                document.getElementById("md-desc").textContent = "Keine Beschreibung zu diesem Titel gefunden.";
             }
-        });
-    } else {
-        document.getElementById("md-desc").textContent = "Dieser Anbieter liefert keine Inhaltsbeschreibung für diesen Titel.";
-    }
+            if (d && d.tmdb && d.tmdb.imdb_id) {
+                var ib = document.getElementById("md-imdb");
+                if (ib) ib.setAttribute("data-imdb-id", d.tmdb.imdb_id);
+            }
+        } catch (eMeta) {}
+    });
 }
 
 function openSeriesDetail(serie) {
