@@ -31,6 +31,16 @@ player.smartys.tech (`/download/player_tizen`) ausgeliefert.
 - Suchzeile hat einen sichtbaren Fokus-Rahmen.
 - Versionsstand im Paket: `config.xml` 1.5.201 = `js/app.js` `APP_VERSION` 1.5.201
 
+## 1.5.200 — 04.12.2026
+
+- **Keine zweiten Anbieter-Verbindungen waehrend der Wiedergabe**: `loadXmltv`
+  pausiert, solange ein Stream laeuft, und holt nach dem Stoppen nach;
+  Zap-Prefetch (Warm-Up) nur ohne laufende Wiedergabe; `loadAll(hintergrund)`
+  waehrend der Wiedergabe ausgesetzt.
+- Grund: der Anbieter erlaubt **einen** Anschluss pro Line — jede Parallel-Anfrage
+  kappte den laufenden Film nach 20-40 s.
+- Versionsstand im Paket: `config.xml` 1.5.200 = `js/app.js` `APP_VERSION` 1.5.200
+
 ## 1.5.199 — ausgeliefert 03.12.2026
 
 - **Player-ID und Pairing-Passwort deterministisch aus der Geräte-DUID** (Fallback
