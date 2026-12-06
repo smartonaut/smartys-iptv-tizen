@@ -80,7 +80,7 @@
 
 var PANEL = "https://panel.smartys.tech";
 var FAV_CAT = "__fav__";   /* Sonderwert fuer den Favoriten-Eintrag */
-var APP_VERSION = "1.5.202";
+var APP_VERSION = "1.5.207";
 
 /* Version dynamisch aus dem Paket lesen (config.xml) - nie wieder "1.5.61 webOS".
    Faellt bei Fehler auf APP_VERSION zurueck. */
@@ -3191,6 +3191,11 @@ function loadSeries() {
         state.seriesCategories = cats || [];
         var catNames = {};
         state.seriesCategories.forEach(function (c) { catNames[c.category_id] = c.category_name; });
+        /* 1.5.203: Kategorien/Gruppen SOFORT einblenden, nicht auf die riesige
+           8-MB-Serienliste warten. Sonst bleibt die Gruppenleiste ewig leer. */
+        if (state.currentView === "view-home" && state.tab === "series") {
+            try { renderSeries(); } catch (e) {}
+        }
         var ls = document.querySelector("#view-loading .msg");
         if (ls && state.currentView === "view-loading") ls.textContent = "Lade Serien… (große Liste, dauert einen Moment)";
         return xtream(p, "get_series").then(function (shows) {
@@ -3248,14 +3253,87 @@ function xmltvKlassisch(url) {
  * nachgeladen werden. Was ausfaellt, wird nach dem Stoppen nachgeholt. */
 var anbieterSperre = { epgOffen: false };
 
+/* 1.5.204: Ersatz-EPG vom eigenen Panel (identisch zu webOS v1.5.69).
+   Wenn der Provider sein EPG nicht liefert (DNS-Wechsel, 403, Timeout),
+   bleibt EPG komplett leer. Deshalb: erst Anbieter versuchen, sonst
+   panel.smartys.tech/epg/<LAND>.xml laden (dort sind Zeiten abgeglichen). */
+var EPG_BACKUP_LAND = "DE";
+function epgBackupUrl() {
+    return PANEL + "/epg/" + EPG_BACKUP_LAND + ".xml";
+}
+function xmltvHatDaten() {
+    var x = state.xmltv;
+    if (!x || !x.ready || !x.byId) return false;
+    for (var k in x.byId) {
+        if (Object.prototype.hasOwnProperty.call(x.byId, k)) return true;
+    }
+    return false;
+}
+function xmltvZusammenfuehren(providerEpg, backupEpg) {
+    if (!providerEpg || !providerEpg.ready) return backupEpg || providerEpg;
+    if (!backupEpg || !backupEpg.ready) return providerEpg;
+    var merged = { byId: {}, byName: {}, ready: true,
+        geladenUm: Math.max(providerEpg.geladenUm || 0, backupEpg.geladenUm || 0) };
+    var k;
+    /* Provider immer zuerst: vorhandene IDs und Namen werden nicht ersetzt. */
+    for (k in providerEpg.byId || {}) {
+        if (Object.prototype.hasOwnProperty.call(providerEpg.byId, k)) merged.byId[k] = providerEpg.byId[k];
+    }
+    for (k in providerEpg.byName || {}) {
+        if (Object.prototype.hasOwnProperty.call(providerEpg.byName, k)) merged.byName[k] = providerEpg.byName[k];
+    }
+    for (k in backupEpg.byId || {}) {
+        if (Object.prototype.hasOwnProperty.call(backupEpg.byId, k) &&
+            (!merged.byId[k] || !merged.byId[k].length)) merged.byId[k] = backupEpg.byId[k];
+    }
+    for (k in backupEpg.byName || {}) {
+        if (!Object.prototype.hasOwnProperty.call(backupEpg.byName, k)) continue;
+        var altId = merged.byName[k];
+        if (!altId || !merged.byId[altId] || !merged.byId[altId].length) merged.byName[k] = backupEpg.byName[k];
+    }
+    return merged;
+}
+function ladePanelEpgErgaenzend() {
+    var providerEpg = state.xmltv;
+    return loadXmltvUrl(epgBackupUrl()).then(function () {
+        state.xmltv = xmltvZusammenfuehren(providerEpg, state.xmltv);
+    }).catch(function () {
+        /* Ein Panel-Fehler darf vorhandene Provider-Daten niemals loeschen. */
+        state.xmltv = providerEpg;
+    });
+}
 function loadXmltv() {
-    /* Ein Anschluss pro Line (Anbieter: max_connections=1): das EPG kommt
-     * direkt vom Anbieter und kappt damit den laufenden Stream. Waehrend der
-     * Wiedergabe deshalb auslassen und nach dem Stoppen nachholen. */
-    if (state.currentPlayback) { anbieterSperre.epgOffen = true; return Promise.resolve(state.xmltv); }
-    var p = primaryProvider();
-    var url = (p.server_url || "").replace(/\/+$/, "") + "/xmltv.php?username=" + encodeURIComponent(p.username) + "&password=" + encodeURIComponent(p.password);
-    return loadXmltvUrl(url);
+    var p = primaryProvider() || {};
+    var base = (p.server_url || "").replace(/\/+$/, "");
+    var ersterVersuch;
+    if (base) {
+        ersterVersuch = loadXmltvUrl(base + "/xmltv.php?username=" + encodeURIComponent(p.username) + "&password=" + encodeURIComponent(p.password));
+    } else {
+        ersterVersuch = Promise.resolve();
+    }
+    /* Nicht nur bei komplett leerem Provider: auch einzelne fehlende Sender
+       (VOX, sixx, 3sat, arte, ...) werden aus dem Panel ergaenzt. */
+    return ersterVersuch.catch(function () {}).then(function () {
+        return ladePanelEpgErgaenzend();
+    }).then(function () {
+        nachXmltvGeladen();
+    });
+}
+
+/* Nach jedem EPG-Laden die sichtbaren Listen und das OSD nachziehen. */
+function nachXmltvGeladen() {
+    try {
+        if (!state.tab || state.tab === "live") {
+            renderLiveChannels();
+        }
+        if (state.tab === "epg") {
+            renderEpg();
+        }
+        var osd = document.getElementById("osd");
+        if (state.currentView === "view-player" && state.currentPlayback && osd && !osd.classList.contains("hidden")) {
+            updateOsdData();
+        }
+    } catch (e) {}
 }
 
 /* Beliebiges XMLTV laden (Provider, Panel oder epg.pw im Demo-Modus). */
@@ -3375,14 +3453,27 @@ function normName(n) {
         .replace(/\(/g, "").replace(/\)/g, "").replace(/!/g, "").replace(/ /g, "").trim();
 }
 
+var EPG_ALIAS = {
+    "ard": "daserste",
+    "erstes": "daserste",
+    "skycinemapremieren": "skycinemapremiere",
+    "deluxemusik": "deluxemusic"
+};
+
+/* Auch eine vorhandene, aber im Panel ungueltige Provider-ID darf die
+   Namenszuordnung nicht blockieren. OSD und Raster nutzen denselben Treffer. */
+function epgKanalId(ch) {
+    if (!ch || !state.xmltv) return "";
+    var id = ch.epg_channel_id;
+    if (id && state.xmltv.byId[id] && state.xmltv.byId[id].length) return id;
+    var n = normName(ch.name);
+    var treffer = state.xmltv.byName[n] || (EPG_ALIAS[n] ? state.xmltv.byName[EPG_ALIAS[n]] : "");
+    return treffer || "";
+}
+
 function nowNext(ch) {
-    var progs = state.xmltv ? state.xmltv.byId[ch.epg_channel_id] : null;
-    if (!progs || progs.length === 0) {
-        if (state.xmltv && !ch.epg_channel_id) {
-            var id = state.xmltv.byName[normName(ch.name)];
-            if (id) progs = state.xmltv.byId[id];
-        }
-    }
+    var kid = epgKanalId(ch);
+    var progs = (kid && state.xmltv) ? state.xmltv.byId[kid] : null;
     if (!progs || progs.length === 0) return null;
     var now = Date.now();
     var cur = null;
@@ -3571,10 +3662,15 @@ function renderLiveChannels() {
             var fav = state.favorites[c.stream_id] ? " ★" : "";
             var lock = prefs.isLocked(c.stream_id) ? " 🔒" : "";
             var num = (nummernEin() && c.num) ? c.num + "  " : "";
+            var logoHtml = c.stream_icon
+                ? '<div class="ch-logo-box"><img class="ch-logo-img" src="' + esc(c.stream_icon) + '" loading="lazy" alt="" onerror="this.parentNode.style.display=\'none\'"></div>'
+                : '<div class="ch-logo-box"></div>';
             stueck.push('<div class="ch" tabindex="0" data-ch-id="' + esc(c.stream_id) + '"' +
                 ' style="position:absolute;top:' + (z * CH_ZEILEN_H) + 'px;left:0;right:8px">' +
-                '<div class="ch-name">' + esc(num + c.name) + fav + lock + '</div>' +
-                '<div class="ch-epg">' + (nn && nn.now ? epgLine(nn.now, nn.next) : (state.demo ? "" : "Keine EPG-Daten")) + '</div></div>');
+                logoHtml +
+                '<div class="ch-body">' +
+                '<div class="ch-name">' + esc(num + cleanDisplayTitle(c.name)) + fav + lock + '</div>' +
+                '<div class="ch-epg">' + (nn && nn.now ? epgLine(nn.now, nn.next) : (state.demo ? "" : "Keine EPG-Daten")) + '</div></div></div>');
         }
         behaelter.innerHTML = stueck.join("");
         if (aktivSid) {
@@ -4414,8 +4510,10 @@ function hlsConfig(kind) {
            laengst abgelaufen (403). Deshalb: nur ein Segment Abstand zum
            Live-Ende, und startPosition:-1 springt sofort dorthin (siehe
            startPlayback). */
-        liveSyncDurationCount: 1,
-        liveMaxLatencyDurationCount: 4,
+        /* Puffer gegen Hakeligkeit: 3 statt 1 Segment Abstand zum Live-Rand,
+           damit hls.js nicht bei jeder Netz-Schwankung sofort in Rebuffer faellt. */
+        liveSyncDurationCount: 3,
+        liveMaxLatencyDurationCount: 6,
         /* Schneller ans Bild: Manifest/Level schneller aufgeben und frueher
            neu versuchen, statt bis zu 20 s auf Default-Timeouts zu warten. */
         manifestLoadingTimeOut: 8000,
@@ -4605,8 +4703,9 @@ function playHlsJs(url, cb, video) {
 function startPlayback() {
     var cb = state.currentPlayback;
     show("view-player");
-    document.getElementById("player-title").textContent = cb.title;
+    document.getElementById("player-title").textContent = cleanDisplayTitle(cb.title);
     var video = document.getElementById("video");
+    video.controls = false;
 
     if (state.hls) { try { state.hls.destroy(); } catch (e) {} state.hls = null; }
     /* Vorheriges natives Setup sauber ausraeumen */
@@ -4668,7 +4767,15 @@ function startPlayback() {
         };
     }
 
-    showOsd();
+    var osd = document.getElementById("osd");
+    if (osd) osd.classList.remove("hidden");
+    /* OSD beim Senderwechsel/Start einblenden, sobald das erste Videobild laeuft */
+    var videoStartOsd = function () {
+        showOsd(5000);
+    };
+    video.addEventListener("playing", videoStartOsd, { once: true });
+    video.addEventListener("loadedmetadata", videoStartOsd, { once: true });
+    showOsd(5000);
     state.creditsShown = false;
     if (cb.kind === "live") startWatchdog(); else stopWatchdog();
 }
@@ -4699,6 +4806,9 @@ function osdZu() {
     state.osdTicker = null;
     var osd = document.getElementById("osd");
     if (osd) osd.classList.add("hidden");
+    /* Kopfzeile (Titel/Zurueck) verschwindet mit dem OSD */
+    var vp = document.getElementById("view-player");
+    if (vp) vp.classList.remove("ui-visible");
 }
 
 function updateOsdData() {
@@ -4709,44 +4819,109 @@ function updateOsdData() {
     var prog = document.getElementById("osd-progress");
     var links = document.getElementById("osd-elapsed");
     var rechts = document.getElementById("osd-remain");
+    var sub = document.getElementById("osd-sub");
+    var epgBox = document.getElementById("osd-epg");
+    var nowTime = document.getElementById("osd-now-time");
+    var nowTitle = document.getElementById("osd-now-title");
+    var nowEnd = document.getElementById("osd-now-end");
+    var nextEl = document.getElementById("osd-next");
     document.getElementById("osd-clock").textContent = new Date().toTimeString().slice(0, 5);
 
     if (cb.kind === "live") {
-        var nn = cb.channel ? nowNext(cb.channel) : null;
-        document.getElementById("osd-epg").innerHTML = (nn && nn.now) ? epgLine(nn.now, nn.next) : "";
-        if (nn && nn.now && nn.now.stop > nn.now.start) {
-            bar.classList.remove("hidden");
-            var teil = (Date.now() - nn.now.start) / (nn.now.stop - nn.now.start);
-            prog.style.width = Math.min(100, Math.max(0, Math.round(teil * 100))) + "%";
-            links.textContent = hhmm(nn.now.start) + " – " + hhmm(nn.now.stop);
-            rechts.textContent = "noch " + fmtRestMs(nn.now.stop);
+        var ch = cb.channel || null;
+        var teile = [];
+        if (ch && ch.num) teile.push("Kanal " + ch.num);
+        if (ch && ch.categoryName) teile.push(ch.categoryName);
+        sub.textContent = teile.join("  ·  ");
+        if (teile.length) sub.classList.remove("hidden"); else sub.classList.add("hidden");
+
+        var nn = ch ? nowNext(ch) : null;
+        epgBox.classList.remove("hidden");
+        if (nn && nn.now) {
+            nowTime.textContent = hhmm(nn.now.start);
+            nowTitle.textContent = nn.now.title || "";
+            nowEnd.textContent = nn.now.stop
+                ? (hhmm(nn.now.stop) + "  ·  noch " + fmtRestMs(nn.now.stop))
+                : "";
+            if (nn.now.stop > nn.now.start) {
+                bar.classList.remove("hidden");
+                var teil = (Date.now() - nn.now.start) / (nn.now.stop - nn.now.start);
+                prog.style.width = Math.min(100, Math.max(0, Math.round(teil * 100))) + "%";
+            } else {
+                bar.classList.add("hidden");
+            }
+            if (nn.next && nn.next.title) {
+                nextEl.textContent = "Danach:  " + hhmm(nn.next.start) + "  " + nn.next.title;
+                nextEl.classList.remove("hidden");
+            } else {
+                nextEl.classList.add("hidden");
+            }
         } else {
+            nowTime.textContent = "";
+            nowTitle.textContent = "Kein EPG für diesen Kanal";
+            nowEnd.textContent = "";
             bar.classList.add("hidden");
-            links.textContent = "LIVE";
-            rechts.textContent = "";
+            nextEl.classList.add("hidden");
         }
+        links.textContent = "";
+        rechts.textContent = "";
     } else {
+        sub.classList.add("hidden");
+        epgBox.classList.add("hidden");            /* VOD: kein EPG, nur Balken */
         var d = video.duration || 0, t = video.currentTime || 0;
-        document.getElementById("osd-epg").innerHTML = "";
+        bar.classList.remove("hidden");
         if (d > 0) {
-            bar.classList.remove("hidden");
             prog.style.width = Math.min(100, Math.round(t / d * 100)) + "%";
-            links.textContent = fmtMs(t * 1000) + " von " + fmtMs(d * 1000);
+            var pauseMark = video.paused ? " · ⏸" : "";
+            links.textContent = fmtMs(t * 1000) + " von " + fmtMs(d * 1000) + pauseMark;
             rechts.textContent = "-" + fmtMs((d - t) * 1000);
         } else {
-            bar.classList.add("hidden");
-            links.textContent = fmtMs(t * 1000);
+            prog.style.width = "0%";
+            links.textContent = fmtMs(t * 1000) + (video.paused ? " · ⏸" : "");
             rechts.textContent = "";
         }
     }
 }
 
-function showOsd() {
+function cleanDisplayTitle(t) {
+    if (!t) return "";
+    var s = String(t).trim();
+    var prev = "";
+    while (prev !== s) {
+        prev = s;
+        /* 1. Klammer-Tags/Prefixe: [DE], (DE), |DE|, [4K], [FHD], etc. */
+        s = s.replace(/^(?:\[[^\]]{1,10}\]|\([^\)]{1,10}\)|\|[^\|]{1,10}\|)\s*/i, "");
+        /* 2. 2-4 Buchstaben Laenderkuerzel mit Trennzeichen: DE -, TR :, UK |, USA /, etc. */
+        s = s.replace(/^[A-Za-z]{2,4}\s*[-:|/•~]\s*/, "");
+        /* 3. 2 Buchstaben Laenderkuerzel direkt mit Bindestrich (z.B. DE-RTL, aber nicht DELAY) */
+        s = s.replace(/^[A-Za-z]{2}-(?!([A-Za-z]{3,}\b))/, "");
+    }
+    return s.trim() || t;
+}
+
+function showOsd(dauerMs) {
     var cb = state.currentPlayback;
     if (!cb) return;
     var osd = document.getElementById("osd");
     osd.classList.remove("hidden");
-    document.getElementById("osd-title").textContent = cb.title;
+    /* Kopfzeile (Titel + Zurueck) erscheint zusammen mit dem OSD */
+    var vp = document.getElementById("view-player");
+    if (vp) vp.classList.add("ui-visible");
+    document.getElementById("osd-title").textContent = cleanDisplayTitle(cb.title);
+    /* Senderlogo im festen Feld (immer gleiche Groesse) */
+    var logoBox = document.getElementById("osd-logo-box");
+    var logoImg = document.getElementById("osd-logo");
+    if (logoBox && logoImg) {
+        var src = (cb.channel && cb.channel.stream_icon) ? cb.channel.stream_icon : "";
+        logoImg.onerror = function () { logoBox.classList.add("hidden"); };
+        if (src) {
+            if (logoImg.getAttribute("src") !== src) logoImg.setAttribute("src", src);
+            logoBox.classList.remove("hidden");
+        } else {
+            logoImg.removeAttribute("src");
+            logoBox.classList.add("hidden");
+        }
+    }
     clearTimeout(state.osdTimer);
     clearTimeout(state.osdTicker);
     updateOsdData();
@@ -4757,7 +4932,7 @@ function showOsd() {
         updateOsdData();
         state.osdTicker = setTimeout(tick, 1000);
     }, 1000);
-    state.osdTimer = setTimeout(osdZu, 8000);
+    state.osdTimer = setTimeout(osdZu, dauerMs || 5000);
 }
 
 /* ---------------------------------------------------------------------
@@ -6321,6 +6496,43 @@ function init() {
         state.providers = []; state.token = null;
         show("view-pairing");
     };
+    /* Cache & EPG neu laden (v1.5.203) */
+    var btnCache = document.getElementById("btn-cache-clear");
+    if (btnCache) btnCache.onclick = function () {
+        btnCache.textContent = "Lösche…";
+        btnCache.disabled = true;
+        /* 1. EPG und Listen im Speicher verwerfen */
+        state.xmltv = null;
+        state.channels = []; state.categories = [];
+        state.vodMovies = []; state.vodCategories = [];
+        state.seriesShows = []; state.seriesCategories = [];
+        state.selectedSeriesCat = null; state.selectedMovieCat = null;
+        /* 2. IndexedDB leeren */
+        function loescheIdb(cb2) {
+            try {
+                var rq = indexedDB.deleteDatabase("smartys-cache");
+                rq.onsuccess = function () { cb2(); };
+                rq.onerror = function () { cb2(); };
+                rq.onblocked = function () { cb2(); };
+            } catch (e) { cb2(); }
+        }
+        loescheIdb(function () {
+            /* 3. Neu laden */
+            show("view-loading");
+            loadAll().then(function () {
+                show("view-home");
+                if (state.tab === "series") loadSeries().then(renderSeries).catch(function(){});
+                else if (state.tab === "movies") loadVod().then(renderMovies).catch(function(){});
+                loadXmltv().catch(function(){});
+                btnCache.textContent = "Cache leeren";
+                btnCache.disabled = false;
+            }).catch(function () {
+                show("view-home");
+                btnCache.textContent = "Cache leeren";
+                btnCache.disabled = false;
+            });
+        });
+    };
     document.getElementById("btn-back").onclick = function () {
         stopPlayback();
         show("view-home");
@@ -7003,6 +7215,40 @@ function init() {
            (keine feste Dauer). */
         if (state.currentView === "view-player") {
             var kp = e.keyCode;
+            /* 1.5.203: Bei offenem OSD / Topbar kann mit Pfeiltaste HOCH (38)
+               oder LINKS (37 im Live-TV) der "Zurück"-Knopf fokussiert werden,
+               bzw. mit RUNTER (40) wieder defokussiert werden. */
+            var btnB = document.getElementById("btn-back");
+            var vpEl = document.getElementById("view-player");
+            var uiOffen = vpEl && vpEl.classList.contains("ui-visible");
+
+            if (uiOffen && btnB) {
+                if (kp === 38 || (kp === 37 && state.currentPlayback && state.currentPlayback.kind === "live")) {
+                    /* Nach oben oder links -> Zurück-Knopf anspringen */
+                    btnB.focus();
+                    if (typeof showOsd === "function") showOsd(8000);
+                    e.preventDefault();
+                    return;
+                }
+                if (kp === 40 && document.activeElement === btnB) {
+                    /* Nach unten -> Fokus von Zurück-Knopf lösen */
+                    btnB.blur();
+                    e.preventDefault();
+                    return;
+                }
+            }
+
+            /* Medientasten steuern die Wiedergabe */
+            if (kp === 415 || kp === 19 || kp === 179) {
+                var vpp = document.getElementById("video");
+                if (vpp) {
+                    if (vpp.paused) { try { vpp.play(); } catch (e1) {} }
+                    else { try { vpp.pause(); } catch (e2) {} }
+                }
+                showOsd();
+                e.preventDefault();
+                return;
+            }
             if (kp !== 37 && kp !== 39) return;
             var vp = document.getElementById("video");
             var cbp = state.currentPlayback;
@@ -7195,7 +7441,7 @@ function init() {
         }
         if (state.currentView === "view-player" && (e.keyCode === 13 || e.keyCode === 29443)) {
             var osd = document.getElementById("osd");
-            if (osd.classList.contains("hidden")) showOsd(); else osd.classList.add("hidden");
+            if (osd.classList.contains("hidden")) showOsd(5000); else osdZu();
         }
     });
 

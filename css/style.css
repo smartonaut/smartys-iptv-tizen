@@ -218,11 +218,36 @@ html, body {
     border-radius: 8px;
     height: 74px;           /* fixe Zeilenhoehe, Voraussetzung der Virtualisierung */
     overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 16px;
 }
+.ch-logo-box {
+    width: 48px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(20, 34, 62, 0.4);
+    border-radius: 6px;
+    flex-shrink: 0;
+    padding: 2px;
+    box-sizing: border-box;
+    margin-right: 6px;
+}
+.ch-logo-img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    display: block;
+}
+.ch-body { flex: 1; min-width: 0; overflow: hidden; }
 .channellist .ch:hover { background: #1A2238; }
 .channellist .ch:focus { outline: 2px solid #FFC94D; }
-.ch-name { color: #E8EEFC; font-size: 19px; }
-.ch-epg { color: #55648A; font-size: 14px; margin-top: 3px; }
+.ch-name { color: #E8EEFC; font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-epg { color: #55648A; font-size: 14px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .epg-now { color: #FFC94D; }
 .epg-next { color: #55648A; }
 
@@ -374,27 +399,59 @@ html, body {
     gap: 20px;
     padding: 20px 28px;
     background: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+}
+#view-player.ui-visible .player-topbar {
+    opacity: 1;
+    pointer-events: auto;
 }
 .player-title { color: #fff; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* OSD (v1.5.203): unten anliegendes, weiches dunkles Overlay über die volle
+   Breite mit Verlauf statt hartem kleinen Kasten. */
 .osd {
     position: absolute;
-    left: 40px; bottom: 40px;
-    width: 780px;
-    background: rgba(8, 12, 20, 0.42);
-    backdrop-filter: blur(2px);
-    border-radius: 14px;    padding: 16px 22px 12px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    left: 0; right: 0; bottom: 0;
+    padding: 1.2vw 3.1vw 1.0vw;
+    color: #EFF5FF;
+    background: linear-gradient(to top,
+        rgba(16, 22, 36, 0.78) 0%,
+        rgba(20, 28, 46, 0.68) 45%,
+        rgba(24, 34, 56, 0.45) 75%,
+        rgba(24, 34, 56, 0.0) 100%);
+    text-shadow: 0 0.1vw 0.55vw rgba(0, 0, 0, 0.9);
 }
-.osd-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.osd-top { display: flex; align-items: center; gap: 2.0vw; }
+/* Logo bekommt immer dieselbe Flaeche, das Bild wird darin eingepasst. */
+.osd-logo-box {
+    flex: 0 0 auto;
+    width: 5.2vw; height: 2.95vw;
+    background: rgba(20, 34, 62, 0.42);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 0.45vw;
+    display: flex; align-items: center; justify-content: center;
+}
+.osd-logo {
+    max-width: 95%; max-height: 95%;
+    object-fit: contain;
+}
+.osd-id { flex: 1 1 auto; min-width: 0; }
+.osd-title { font-size: 1.35vw; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.osd-sub { color: #8FA3C8; font-size: 0.9vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.osd-clock { color: #EFF5FF; font-size: 1.2vw; font-weight: bold; white-space: nowrap; }
+.osd-epg { margin-top: 6px; }
+.osd-epg-row { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; overflow: hidden; }
+.osd-epg-time { color: #FFC94D; font-weight: bold; font-size: 0.9vw; }
+.osd-epg-title { color: #EFF5FF; font-size: 0.9vw; overflow: hidden; text-overflow: ellipsis; }
+.osd-epg-end { color: #8FA3C8; font-size: 0.85vw; white-space: nowrap; }
+.osd-next { color: #8FA3C8; font-size: 0.8vw; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 1.5.17: Spul-Hinweis im OSD (LEFT/RIGHT = +/-10 s bei VOD) */
-.osd-skip { color: #FFC94D; font-size: 20px; font-weight: 700; margin-top: 6px; }
-.osd-title { color: #fff; font-size: 22px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.osd-clock { color: #8FA3C8; font-size: 18px; font-weight: bold; white-space: nowrap; }
-.osd-epg { color: #E8D48F; font-size: 15px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.osd-skip { color: #FFC94D; font-size: 1.0vw; font-weight: 700; margin-top: 6px; }
 .osd-bar { height: 5px; background: rgba(35, 44, 66, 0.7); border-radius: 3px; margin-top: 10px; }
 .osd-progress { height: 100%; background: #E8D48F; border-radius: 3px; width: 0; }
-.osd-foot { display: flex; justify-content: space-between; margin-top: 6px; color: #8FA3C8; font-size: 14px; }
+.osd-foot { display: flex; justify-content: space-between; margin-top: 6px; color: #8FA3C8; font-size: 0.85vw; }
 
 /* ---------- v1.5.0: Vorschaufenster (Live-Liste rechts) ---------- */
 .preview-box {

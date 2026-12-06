@@ -304,6 +304,10 @@
                         <button id="btn-line" class="btn-ghost">Andere Leitung</button>
                     </div>
                     <div class="settings-row">
+                        <span>Cache & EPG neu laden</span>
+                        <button id="btn-cache-clear" class="btn-ghost">Cache leeren</button>
+                    </div>
+                    <div class="settings-row">
                         <span>Abmelden</span>
                         <button id="btn-logout" class="btn-ghost danger">Abmelden</button>
                     </div>
@@ -362,13 +366,24 @@
 
         <!-- ===================== PLAYER ===================== -->
         <section id="view-player" class="view hidden">
-            <video id="video" class="video" controls autoplay playsinline></video>
+            <video id="video" class="video" autoplay playsinline></video>
             <div id="osd" class="osd hidden">
-                <div class="osd-head">
-                    <div id="osd-title" class="osd-title"></div>
+                <div class="osd-top">
+                    <div id="osd-logo-box" class="osd-logo-box hidden"><img id="osd-logo" class="osd-logo" alt=""></div>
+                    <div class="osd-id">
+                        <div id="osd-title" class="osd-title"></div>
+                        <div id="osd-sub" class="osd-sub"></div>
+                    </div>
                     <div id="osd-clock" class="osd-clock"></div>
                 </div>
-                <div id="osd-epg" class="osd-epg"></div>
+                <div id="osd-epg" class="osd-epg">
+                    <div class="osd-epg-row">
+                        <span id="osd-now-time" class="osd-epg-time"></span>
+                        <span id="osd-now-title" class="osd-epg-title"></span>
+                        <span id="osd-now-end" class="osd-epg-end"></span>
+                    </div>
+                    <div id="osd-next" class="osd-next"></div>
+                </div>
                 <div id="osd-bar" class="osd-bar"><div id="osd-progress" class="osd-progress"></div></div>
                 <div id="osd-skip" class="osd-skip hidden"></div>
                 <div class="osd-foot">

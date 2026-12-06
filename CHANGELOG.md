@@ -3,6 +3,16 @@
 Alle Fassungen im Überblick, neueste oben. Jede Fassung ist als `.wgt` auf
 player.smartys.tech (`/download/player_tizen`) ausgeliefert.
 
+## 1.5.207 — 06.12.2026
+
+- **EPG-Lücken bei einzelnen Sendern geschlossen:** Provider-Daten und Panel-EPG
+  werden zusammengeführt; das Panel ergänzt fehlende Sender, ohne vorhandene
+  Provider-Daten zu ersetzen. Ein Panel-Fehler löscht das Provider-EPG nicht.
+- Eine ungültige Provider-EPG-ID blockiert nicht mehr die Namenszuordnung;
+  Aliasse wie Sky Cinema Premieren → Sky Cinema Premiere gelten auch hier.
+- Regressionstest mit echter Panel-Datei für 19 gemeldete Standardsender.
+- Alias **Deluxe Musik → Deluxe Music**; E! Entertainment und n-tv ebenfalls belegt.
+
 ## 1.5.202 — 04.12.2026
 
 - **Player wieder randlos**: die generische View-Polsterung (12 px oben/unten,
