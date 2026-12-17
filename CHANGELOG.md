@@ -3,6 +3,13 @@
 Alle Fassungen im Überblick, neueste oben. Jede Fassung ist als `.wgt` auf
 player.smartys.tech (`/download/player_tizen`) ausgeliefert.
 
+## 1.5.208 — 17.12.2026
+
+- **Logo oben rechts:** das Smartys-Logo sitzt jetzt rechts in der Kopfzeile
+  (vor Profil und Einstellungen) statt links neben dem Titel. Der Titel beginnt
+  am linken Rand, die Tab-Leiste wird nicht mehr verschoben.
+- Reine Layout-Aenderung, keine Funktion geaendert.
+
 ## 1.5.207 — 06.12.2026
 
 - **EPG-Lücken bei einzelnen Sendern geschlossen:** Provider-Daten und Panel-EPG
