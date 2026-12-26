@@ -3,6 +3,111 @@
 Alle Fassungen im Überblick, neueste oben. Jede Fassung ist als `.wgt` auf
 player.smartys.tech (`/download/player_tizen`) ausgeliefert.
 
+## 1.5.215 — 26.12.2026
+
+**Diagnose-Blocker behoben: die App-Telemetrie war blind.**
+
+`platform-shim.js` ist ein IIFE (`(function(){ … })();`). `tel`, `tel1` und
+`telNow` waren damit nur **innerhalb** des Shims sichtbar. Jeder Aufruf aus
+`app.js` lief stumm ins Leere (`typeof tel1 === "function"` → false) bzw. in
+ein leeres `catch{}`. Im Access-Log kamen deshalb seit Monaten nur
+Shim-Meldungen an (`key …`, `BOOT …`, `SEL=…`), aber **nie** `SHOW`,
+`VOD-OK`, `VOD-SEEK`, `VOD-HEIL`, `VOD-PAUSE`, `VOD-AUS`, `RESUME-*`,
+`LIVE-AUS` — die Fehlersuche am TV war blind.
+
+Jetzt werden `tel`, `tel1`, `telNow` (und `telURL`) explizit auf `window`
+gelegt. Gegenprobe nach dem Start auf beiden TVs: `SHOW view-home` kommt an.
+
+## 1.5.214 — 26.12.2026
+
+Stufe 1 des Optimierungsplans (`docs/OPTIMIERUNGSPLAN.md`), P0-1 bis P0-15.
+
+- **Medien-Listener werden abgeräumt.** Der `<video>`-Knoten lebt die ganze
+  App; `once:true`-Handler verschwanden nur, wenn das Ereignis feuerte — bei
+  einer toten MKV nie. Dann seekte der alte `doSeek`-Closure im **nächsten**
+  Titel auf die Position des vorherigen, und `heilen()` stapelte bis zu drei
+  Seeks. Neu: zentrale Liste (`vidAn`/`vidListenerRaum`), Abräumen bei jedem
+  Start und in `stopPlayback`; jeder Handler prüft `currentPlayback`.
+- **Kein Seek in Dateien ohne Länge.** Provider-MKVs liefern
+  `duration = Infinity/NaN`; der Resume-Seek dorthin ließ das Bild stehen.
+  Jetzt `isFinite`-Prüfung, `try/catch`, und bei fehlender Länge bewusst
+  Start bei 0 (`VOD-SEEK-SKIP`).
+- **Heilung eskaliert** (1. Versuch `letzterPos-3`, ab 2. Position 0) und
+  hängt nicht mehr bei fehlendem `loadedmetadata` fest (15-s-Notausstieg).
+- **VOD-Fehler werden sichtbar:** `errFn` schweigt nur noch 8 s (Anlauf),
+  danach heilt es auch bei `readyState < 2` — vorher: schwarzer Schirm.
+- **EPG lädt nie während der Wiedergabe** (`anbieterSperre` wird endlich
+  gesetzt) und nur noch **einmal gleichzeitig** (Single-Flight-Promise,
+  zusätzlich 3-Minuten-Frische). Vorher starteten zwei 1500-ms-Timer je
+  Unlock plus Tab-/Cache-Pfade — zwei Worker, zwei 60–100-MB-Downloads, und
+  bei `max_connections=1` wurde der laufende Stream gekappt.
+- **Kein Zoom-Relayout mehr bei jedem Ansichtswechsel.** `show()` schrieb
+  über `__tizenFontAnwenden()` `body.style.zoom` — das skalierte das ganze
+  Dokument neu. Nur noch beim Start/Stufenwechsel.
+- **Hintergrund-Verlauf ohne `fixed`** (CSS): pixelgleich, aber kein
+  Vollbild-Repaint bei jedem Scroll einer Liste.
+- **Navigation: Kandidatenliste gecacht.** Vorher pro Pfeiltaste
+  `querySelectorAll` über 18 Selektoren + `getComputedStyle`/`offsetWidth`
+  pro Treffer (Layout-Flush je Taste). Jetzt Cache über Ansicht + Knotenzahl,
+  harte Neusammlung nur wenn das aktuelle Element fehlt.
+- **Geister-Stream verhindert:** der 12-s-Fallback prüft jetzt
+  `currentPlayback`/Ansicht; ZAP-Prefetch prüft im Timer erneut, bricht in
+  `playLive`/`playVod`/`stopPlayback` ab und liest keine `responseText`-Kopie
+  des Videostroms mehr.
+- **Live-Reconnect mit Backoff und Obergrenze** (nach 8 Versuchen Hinweis
+  statt Endlosschleife); **qrweb-Poller** läuft nicht mehr endlos gegen den
+  toten Port 8080 (Fehlversuche zählen, während Wiedergabe aus).
+- **„Cache leeren" wirkt:** eine geteilte IndexedDB-Verbindung, die vor dem
+  Löschen geschlossen wird — vorher blockierte `deleteDatabase` und meldete
+  trotzdem Erfolg.
+- **Start abgesichert:** `init()` gegen Doppel-Ausführung gesperrt,
+  `ensureIdentity()` mit Fehlerzweig (vorher schwarzer Schirm ohne Meldung),
+  Fokus-Timer mit Ansichtsprüfung, `i18nApply` an der richtigen Stelle.
+
+## 1.5.213 — 26.12.2026
+
+- **VOD-Brotpfaden:** `VOD-OK`/`VOD-SRC`/`VOD-META`/`VOD-PLAY`/`VOD-SEEK`
+  melden jeden Schritt der Wiedergabe-Startup-Kette sofort (neues `telNow`,
+  ungebatcht). Ein nativer Crash reissd die 400-ms-Batch-Queue mit — deshalb
+  war in 210–212 kein einziges VOD-Ereignis im Log. Die letzte Zeile vor
+  dem Aus ist jetzt die Todesstelle.
+- **Heilen ohne Wieder-Crash:** Der Watchdog sucht nur noch an Positionen
+  zurück, die nachweislich liefen (letzterPos>10). Crasht direkt der
+  Resume-Seek (MKV ohne Cues), startet die Heilung bei 0 statt denselben
+  toten Seek dreimal zu wiederholen.
+- **EPG-Ruhephase im Player:** XMLTV-Nachzug laeuft nie parallel zur
+  Wiedergabe; memguardTick macht im Player nur den billigen Heap-Wert.
+
+## 1.5.211 — 26.12.2026
+
+- **Resume writes gedrosselt:** `ontimeupdate` speicherte die komplette
+  Resume-Karte (JSON + synchrones localStorage) mehrfach pro Sekunde —
+  Dauerlast auf TV-Hardware, äussert sich als Bild-Hacken während
+  Wiedergabe. Jetzt max. alle 15 s; `onpause`/`onended` schreiben sofort.
+- **Speicherentspannung im Player:** 8 s nach VOD-Start wird die verdeckte
+  Listen-/Poster-/EPG-Last abgebaut (`memCleanup(1)`), die die
+  Hardware-Pipeline beim MKV-Puffern bremste. `homeViewsFrisch()` baut beim
+  Zurückkehren alles wieder auf.
+- **VOD-Watchdog gegen Eigen-Pause:** Tizen-VOD hat keine Nutzer-Pause;
+  pausiert das Video von selbst (defekter MKV-Seek ohne Cues, verschluckte
+  Pipeline), wird erst re-played, dann geheilt (`VOD-PAUSE`-Telemetrie).
+
+## 1.5.210 — 26.12.2026
+
+- **VOD-Watchdog:** Serien/Filme liefen nativ ohne jede Fehler- oder
+  Standbildbehandlung (nur Live hatte wdTick). Riss die Provider-Verbindung,
+  blieb schwarzes Bild stehen und der TV warf die App. Jetzt: Stillstand
+  >15 s oder Player-Fehler -> Quelle neu laden, auf gemerkte Position
+  zurueck, max. 3 Heilungsversuche, danach sauber zur Startseite.
+- **Resume bei direktem Episoden-Klick:** Der Klick in der Staffelliste
+  startete IMMER bei 0 - die gemerkte Position wurde nie abgefragt (nur der
+  Queue-Pfad fragte). Nach einem Absturz ging die Folge dadurch von vorne
+  los. Jetzt Fortsetzen-Rueckfrage wie im Queue-Pfad und bei Filmen.
+- **Telemetrie oeffentlich:** `TEL_URL` zeigte auf eine LAN-IP (nur im
+  eigenen Netz nutzbar, bei Fremd-TVs lief sie ins Leere). Geht jetzt auf
+  `player.smartys.tech/probe`; VOD-Heilungen melden `VOD-STALL`/`VOD-HEIL`
+  mit Position und Episode.
+
 ## 1.5.209 — 23.12.2026
 
 - **Zusammenfuehrung der beiden Linien:** 1.5.203 (Film-Beschreibungen ueber

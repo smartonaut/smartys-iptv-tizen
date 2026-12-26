@@ -92,9 +92,12 @@
 (function () {
     'use strict';
     
-/* ---- Telemetrie (v1.5.140): schickt kurze Meldungen an den ThinkPad,
-   damit Fehler am Geraet messbar sind statt geraten. Image-Objekt = kein CORS. */
-var TEL_URL = 'http://192.168.1.86:9999/log?m=';
+/* ---- Telemetrie (v1.5.140, oeffentlich ab 1.5.210): schickt kurze
+   Meldungen an player.smartys.tech/probe, damit Fehler am Geraet auch
+   auswaerts messbar sind (vorher Thinky-LAN-IP = nur im eigenen Netz).
+   Image-Objekt = kein CORS; der Endpunkt antwortet 204, jeder Query
+   steht im nginx-Access-Log. */
+var TEL_URL = 'https://player.smartys.tech/probe?app=tel&m=';
 var _telQ = [];
 function kurz(el) {
     if (!el) return 'null';
@@ -106,7 +109,31 @@ function tel() {
     var m = _telQ.join(' | '); _telQ = [];
     try { new Image().src = TEL_URL + encodeURIComponent(m.slice(0, 380)) + '&t=' + Date.now(); } catch (e) {}
 }
-function tel1(m) { _telQ.push(m); if (_telQ.length >= 10) tel(); setTimeout(tel, 400); }
+function tel1(m) {
+    _telQ.push(m);
+    if (_telQ.length >= 10) { tel(); return; }
+    /* 1.5.214: EIN laufender Sammeltimer statt einem pro Aufruf. Bei
+       Tastenwiederholung entstanden vorher Dutzende Timer, von denen alle
+       bis auf den ersten sofort zurueckkehrten. */
+    if (_telTimer) return;
+    _telTimer = setTimeout(function () { _telTimer = null; tel(); }, 400);
+}
+var _telTimer = null;
+/* 1.5.213: Kritische Player-Ereignisse (VOD-*) koennen nicht 400 ms warten -
+   bei einem nativen Crash ist der Prozess vorher weg und die Meldung
+   verloren. telNow sendet sofort und unabhaengig von der Batch-Queue. */
+function telNow(m) { try { new Image().src = TEL_URL + encodeURIComponent(String(m).slice(0, 380)) + '&t=' + Date.now(); } catch (e) {} }
+
+/* 1.5.215: DIESE DATEI IST EIN IIFE. tel/tel1/telNow waren damit nur im
+   Shim sichtbar - jeder Aufruf aus app.js lief in ein stilles
+   "typeof tel1 === 'function'" = false bzw. in ein leeres catch{}.
+   Deshalb kamen monatelang nur Shim-Meldungen (key, BOOT, SEL) im Log an,
+   aber NIE SHOW, VOD-OK, VOD-HEIL, RESUME-*, LIVE-AUS - und die
+   Fehlersuche am TV war blind. Jetzt ausdruecklich global. */
+window.tel = tel;
+window.tel1 = tel1;
+window.telNow = telNow;
+window.telURL = TEL_URL;
 
 var SEL = '[tabindex="0"], button, input, select, textarea, a[href], ' +
               '.cat, .ch, .grp-row, .grp-btn, .menu-item, .tab, .settings-row, ' +
@@ -121,9 +148,25 @@ var SEL = '[tabindex="0"], button, input, select, textarea, a[href], ' +
         return true;
     }
 
-    function sammeln() {
+    /* 1.5.214: Kandidatenliste merken.
+       Vorher lief bei JEDER Pfeiltaste ein querySelectorAll ueber 18 Selektoren
+       und danach pro Treffer getComputedStyle() plus offsetWidth/offsetHeight -
+       jeder dieser Zugriffe erzwingt einen Layout-Flush. Auf dem TV war das der
+       teuerste Einzelposten der Bedienung ("Hacken beim Blaettern").
+       Gueltig bleibt der Cache, solange Ansicht und Knotenzahl gleich sind -
+       jede Listen-Renderung aendert die Knotenzahl. Findet navBy das aktuelle
+       Element nicht in der Liste, wird einmal hart neu gesammelt. */
+    var _selCache = { sig: '', list: null };
+
+    function selSig() {
+        var v = (window.state && window.state.currentView) ? window.state.currentView : '?';
+        return v + '#' + document.getElementsByTagName('*').length;
+    }
+
+    function sammeln(neu) {
+        var sig = selSig();
+        if (!neu && _selCache.list && _selCache.sig === sig) return _selCache.list;
         var all = document.querySelectorAll(SEL), out = [];
-        tel1('SEL=' + all.length);
         for (var i = 0; i < all.length; i++) {
             var el = all[i];
             /* FESTE REGEL: Eingabefelder werden von der Pfeil-Navigation
@@ -136,9 +179,11 @@ var SEL = '[tabindex="0"], button, input, select, textarea, a[href], ' +
                    faellt sofort auf BODY zurueck ("komme nicht auf die
                    Felder"). Deshalb hier nachruesten. */
                 if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
-                if (out.indexOf(el) === -1) out.push(el);
+                out.push(el);
             }
         }
+        _selCache = { sig: selSig(), list: out };
+        if (window.__tizenDebug) tel1('SEL=' + out.length);
         return out;
     }
 
@@ -146,16 +191,15 @@ var SEL = '[tabindex="0"], button, input, select, textarea, a[href], ' +
        die Felder nicht erreichbar, weil sie selbst uebersprungen werden. */
     function zeilenAktivieren() {
         var rows = document.querySelectorAll('.settings-row, #jf-form > div, .unlock-box, #pin-form > div, .search-row');
-        var gesetzt = 0;
-        var gesetzt = 0;
         for (var i = 0; i < rows.length; i++) {
             var r = rows[i];
             if (!r.querySelector) continue;
             if (r.querySelector('input, textarea') && !r.hasAttribute('tabindex')) {
                 r.setAttribute('tabindex', '0');
-                gesetzt++;
             }
         }
+        /* Die Liste hat sich geaendert - naechste Taste sammelt neu. */
+        _selCache = { sig: '', list: null };
     }
 
     var lastNav = null;
@@ -170,7 +214,7 @@ var SEL = '[tabindex="0"], button, input, select, textarea, a[href], ' +
                 setTimeout(function () { try { el.focus(); } catch (e2) {} }, 40);
             }
         } catch (eF) {}
-        tel1('F:' + kurz(el) + ' aktiv=' + kurz(document.activeElement));
+        if (window.__tizenDebug) tel1('F:' + kurz(el) + ' aktiv=' + kurz(document.activeElement));
         try {
             el.focus();
             if (el.scrollIntoView) { try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (eSc) { el.scrollIntoView(false); } }
@@ -185,12 +229,18 @@ var SEL = '[tabindex="0"], button, input, select, textarea, a[href], ' +
 
     function navBy(dirKey, vonEl) {
         var els = sammeln();
-        tel1('nav ' + dirKey + ' els=' + els.length + ' from=' + kurz(vonEl || document.activeElement));
+        if (window.__tizenDebug) tel1('nav ' + dirKey + ' els=' + els.length + ' from=' + kurz(vonEl || document.activeElement));
         if (!els.length) return false;
         var cur = vonEl || document.activeElement;
         if (cur && cur.classList && cur.classList.contains('settings-row')) {
             var child = cur.querySelector('button, input, textarea, [tabindex="0"]');
             if (child) cur = child;
+        }
+        /* 1.5.214: Cache kann nach einem Re-render mit gleicher Knotenzahl
+           veraltet sein. Dann einmal hart neu sammeln, bevor die
+           geometrische Suche auf tote Knoten laeuft. */
+        if (cur && els.indexOf(cur) === -1 && document.body.contains(cur)) {
+            els = sammeln(true);
         }
         if (!cur || els.indexOf(cur) === -1) {
             /* FESTE REGEL: NIEMALS auf das erste Element der Seite springen -
@@ -404,7 +454,12 @@ window.addEventListener('load', function () {
     setTimeout(function () { tel1('BOOT el=' + document.querySelectorAll(SEL).length + ' rows=' + document.querySelectorAll('.settings-row').length + ' ti0=' + document.querySelectorAll('[tabindex="0"]').length); tel(); }, 1200);
     zeilenAktivieren();
     setTimeout(zeilenAktivieren, 500);
-    document.addEventListener('click', function () { setTimeout(zeilenAktivieren, 300); }, true);
+    document.addEventListener('click', function () {
+        /* 1.5.214: entprellen - bei schnellem Klicken stapelten sich Timer
+           und DOM-Scans (jeder Lauf: querySelectorAll ueber 5 Selektorlisten). */
+        if (window.__zeilenTimer) clearTimeout(window.__zeilenTimer);
+        window.__zeilenTimer = setTimeout(function () { window.__zeilenTimer = null; zeilenAktivieren(); }, 300);
+    }, true);
     var eye = document.getElementById('btn-unlock-eye');
     if (eye) {
         eye.onclick = function () {

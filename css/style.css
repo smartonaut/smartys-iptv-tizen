@@ -700,10 +700,14 @@ button:focus, .episode:focus, .epg-prog:focus, .card:focus,
 button:focus { background-color: #1B2338; }
 .btn-primary:focus { background-color: #FFD873; }
 
-/* Ruhigerer Grundton, damit das Gold des Logos führt */
+/* Ruhigerer Grundton, damit das Gold des Logos führt.
+   1.5.214: kein "fixed" mehr - html/body haben overflow:hidden, es wird nie
+   gescrollt, das Bild ist pixelgleich. Mit fixed zeichnete der Chromium auf
+   Tizen den Vollbild-Verlauf bei jedem Scroll einer inneren Liste neu (das
+   gemeldete Hacken). */
 body {
     background:
-        radial-gradient(1200px 700px at 50% -10%, #141B2E 0%, #0B0E14 55%, #080A10 100%) fixed;
+        radial-gradient(1200px 700px at 50% -10%, #141B2E 0%, #0B0E14 55%, #080A10 100%);
 }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }

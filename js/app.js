@@ -80,7 +80,7 @@
 
 var PANEL = "https://panel.smartys.tech";
 var FAV_CAT = "__fav__";   /* Sonderwert fuer den Favoriten-Eintrag */
-var APP_VERSION = "1.5.209";
+var APP_VERSION = "1.5.215";
 
 /* Version dynamisch aus dem Paket lesen (config.xml) - nie wieder "1.5.61 webOS".
    Faellt bei Fehler auf APP_VERSION zurueck. */
@@ -718,16 +718,16 @@ function show(id) {
         var el = __alleViews[i];
         if (el.id === id) el.classList.remove("hidden"); else el.classList.add("hidden");
     }
-    for (var i2 = 0; i2 < VIEWS.length; i2++) {
-        if (VIEWS[i2] === id) { var e2 = document.getElementById(id); if (e2) e2.classList.remove("hidden"); }
-    }
+    /* 1.5.214: Die zweite Schleife ueber die feste VIEWS-Liste entfaellt -
+       die .view-Schleife deckt alle Ansichten ab, die Liste kostete nur
+       19 zusaetzliche DOM-Suchen pro Wechsel. */
     state.currentView = id;
-    try { if (window.__tizenFontAnwenden) window.__tizenFontAnwenden(); } catch (eF) {}
+    /* 1.5.214: KEIN zoom-Schreiben pro Ansichtswechsel. __tizenFontAnwenden()
+       setzt document.body.style.zoom - das skaliert alle Nachkommen und
+       erzwang bei JEDEM Wechsel einen vollstaendigen Relayout des Dokuments.
+       Wird nur noch beim Start und beim echten Stufenwechsel aufgerufen. */
     try {
-        var __z = document.getElementById(id);
-        if (typeof tel1 === "function") tel1("SHOW " + id + " gef=" + (__z ? 1 : 0) +
-            " views=" + __alleViews.length + " h=" + (__z ? __z.offsetHeight : -1) +
-            " w=" + (__z ? __z.offsetWidth : -1));
+        if (typeof tel1 === "function") tel1("SHOW " + id);
     } catch (eDiag) {}
     /* Vorschaufenster haengt an der Live-Ansicht - ausserhalb schliessen */
     if (id !== "view-home") pvStop();
@@ -741,7 +741,12 @@ function show(id) {
        ins Leere. Kurz verzoegert, weil renderLiveCategories() erst nach
        show() laeuft und die Elemente dann noch nicht existieren. */
     if (id === "view-home") {
-        setTimeout(function () {
+        /* 1.5.214: Timer merken und im Callback pruefen, dass die Ansicht
+           noch steht - sonst riss er den Fokus aus der naechsten Ansicht. */
+        if (state.fokusTimer) clearTimeout(state.fokusTimer);
+        state.fokusTimer = setTimeout(function () {
+            state.fokusTimer = null;
+            if (state.currentView !== "view-home") return;
             if (!document.activeElement || document.activeElement === document.body) {
                 try { window.ersterFokus && window.ersterFokus(); } catch (e) {}
             }
@@ -751,7 +756,9 @@ function show(id) {
        ersten Aktion-Knopf (Öffnen), damit das Steuerkreuz ab dem
        ersten Druck funktioniert und der Nutzer sieht, wo er ist. */
     if (id === "view-settings") {
-        setTimeout(function () {
+        if (state.settingsFokusTimer) clearTimeout(state.settingsFokusTimer);
+        state.settingsFokusTimer = setTimeout(function () {
+            state.settingsFokusTimer = null;
             if (state.currentView !== "view-settings") return;
             var s0 = fokusListe("settings");
             if (!s0.length) return;
@@ -762,8 +769,12 @@ function show(id) {
             fokusSetzen(start || s0[0]);
         }, 140);
     }
+    /* 1.5.214: Uebersetzung gehoert in show() (stand vorher AUSSERHALB der
+       Funktion und lief damit genau einmal beim Parsen, als state.lang noch
+       leer war). i18nApply ist idempotent und billigt sich bei gleicher
+       Sprache selbst. */
+    try { if (typeof i18nApply === "function" && state.lang) i18nApply(); } catch (e) {}
 }
-    try { if (typeof i18nApply === "function" && state.lang) setTimeout(i18nApply, 0); } catch (e) {}
 
 function setPairMsg(text, cls) {
     var el = document.getElementById("pair-msg");
@@ -3302,7 +3313,24 @@ function ladePanelEpgErgaenzend() {
         state.xmltv = providerEpg;
     });
 }
+/* 1.5.214: Ein einziger laufender EPG-Ladevorgang. Vorher starteten nach dem
+ * Unlock ZWEI Timer (afterUnlock + loadAll) sowie Tab- und Cache-Pfade
+ * parallele Laeufe: zwei Worker, zwei Downloads von 60-100 MB, doppelter
+ * Heap - und bei max_connections=1 wurde dabei der laufende Stream gekappt. */
+var epgLauf = null;
+
 function loadXmltv() {
+    /* Waehrend der Wiedergabe wird nicht geladen; stopPlayback holt es nach. */
+    if (state.currentPlayback) {
+        anbieterSperre.epgOffen = true;
+        return Promise.resolve();
+    }
+    if (epgLauf) return epgLauf;
+    /* Frisch geladen? Dann nicht noch einmal. */
+    if (state.xmltvZeit && Date.now() - state.xmltvZeit < 3 * 60 * 1000) {
+        nachXmltvGeladen();
+        return Promise.resolve();
+    }
     var p = primaryProvider() || {};
     var base = (p.server_url || "").replace(/\/+$/, "");
     var ersterVersuch;
@@ -3313,11 +3341,14 @@ function loadXmltv() {
     }
     /* Nicht nur bei komplett leerem Provider: auch einzelne fehlende Sender
        (VOX, sixx, 3sat, arte, ...) werden aus dem Panel ergaenzt. */
-    return ersterVersuch.catch(function () {}).then(function () {
+    var kette = ersterVersuch.catch(function () {}).then(function () {
         return ladePanelEpgErgaenzend();
     }).then(function () {
+        state.xmltvZeit = Date.now();
         nachXmltvGeladen();
     });
+    epgLauf = kette.then(function (r) { epgLauf = null; return r; }, function (e) { epgLauf = null; throw e; });
+    return epgLauf;
 }
 
 /* Nach jedem EPG-Laden die sichtbaren Listen und das OSD nachziehen. */
@@ -4301,8 +4332,20 @@ function openSeriesDetail(serie) {
                     '<span class="ep-title">' + esc(ep.title || ("Episode " + ep.episode_num)) + '</span>' +
                     (ep.__xt ? '<span class="ep-src">IPTV</span>' : '') + '<span class="ep-play">▶</span>';
                 row.onclick = function () {
+                    /* 1.5.210: Direkter Episoden-Klick fragte die Resume-
+                       Position nie ab - nach einem Absturz ging alles von
+                       vorne los. Jetzt wie im Queue-Pfad: fragen. */
                     var ext = ep.container_extension || "mp4";
-                    playVod(seriesUrl(ep.id, ext), (serie.name + " S" + sk + "E" + ep.episode_num), "vod:series:" + ep.id, 0);
+                    var rkey = "vod:series:" + ep.id;
+                    var rtitel = serie.name + " S" + sk + "E" + ep.episode_num;
+                    var los = function (pos) { playVod(seriesUrl(ep.id, ext), rtitel, rkey, pos); };
+                    var alt = resumeHolen(rkey);
+                    if (alt > 30000) {
+                        frageFortsetzen(rtitel, alt, function () { los(alt); }, function () {
+                            delete state.resume[rkey]; lsSet(profileScope("resume"), state.resume);
+                            los(0);
+                        });
+                    } else los(0);
                 };
                 season.appendChild(row);
             });
@@ -4540,6 +4583,14 @@ function requestPin(ch, cb) {
 }
 
 function playVod(url, title, key, startPosMs) {
+    /* 1.5.214: Vorschau und Warmlauf beenden - beide oeffnen eine zweite
+       Verbindung zum Anbieter (max_connections=1) und kappten den Film. */
+    try { zapPrefetchAbort(); } catch (eZA) {}
+    try { pvStop(); } catch (ePV) {}
+    /* 1.5.213: Brotpfaden - jede kritische Stufe der Wiedergabe meldet
+       sofort (telNow), weil der native Crash die Batch-Queue mitreisst.
+       Die letzte Zeile vor dem Aus im Access-Log = die Todesstelle. */
+    try { telNow("VOD-OK " + key + " start@" + Math.round((startPosMs || 0) / 1000) + "s"); } catch (e) {}
     state.currentPlayback = { url: url, title: title, kind: "vod", channelId: key, startPosMs: startPosMs || 0 };
     startPlayback();
     markWatched(key);
@@ -4649,8 +4700,22 @@ function wdTick() {
 function wdReconnect() {
     var cb = state.currentPlayback;
     if (!cb) return;
+    /* 1.5.214: Reconnect begrenzen. Vorher zaehlte der Watchdog nur, begrenzte
+       aber nie: ein toter Sender erzeugte alle ~18 s ein neues Hls-Objekt
+       samt Worker, Manifest und Puffer - endlos, bis der Heap zerrissen war.
+       Jetzt: Backoff (3 s, 6 s, 12 s, ...) und nach 8 Versuchen Schluss mit
+       Klartext-Hinweis statt Endlosschleife. */
     state.wd.reconnects++;
-    state.wd.startedAt = Date.now();
+    if (state.wd.reconnects > 8) {
+        try { telNow("LIVE-AUS " + cb.channelId + " (" + state.wd.reconnects + " Reconnects)"); } catch (eT) {}
+        stopWatchdog();
+        try { showOsd(6000); } catch (eO) {}
+        var os = document.getElementById("osd-epg");
+        if (os) os.textContent = "Sender antwortet nicht - bitte anderen waehlen";
+        return;
+    }
+    /* Wartezeit: die Anlaufzeit (15 s) waechst mit jedem Fehlversuch. */
+    state.wd.startedAt = Date.now() + Math.min(12, Math.pow(2, state.wd.reconnects - 1)) * 1000;
     var video = document.getElementById("video");
     if (state.hls) {
         try { state.hls.destroy(); } catch (e) {}
@@ -4700,9 +4765,57 @@ function kannNativHls() {
     } catch (e) { return false; }
 }
 
+/* ---------------------------------------------------------------------
+ *  1.5.214: ZENTRALE MEDIEN-LISTENER-VERWALTUNG
+ *
+ *  Der <video>-Knoten lebt die ganze App ueber (index.html). Bisher haengte
+ *  jeder Start neue once:true-Handler an - und "once" entfernt einen Handler
+ *  NUR, wenn das Ereignis feuert. Bei einer toten MKV (kein loadedmetadata,
+ *  Fehler statt playing) feuerte nie etwas: die Handler stapelten sich, und
+ *  beim naechsten Titel seekte der alte doSeek-Closure auf die Position des
+ *  VORHERIGEN Titels. Jetzt laeuft alles ueber eine Liste, die bei jedem
+ *  Start und bei stopPlayback komplett abgeraeumt wird.
+ * ------------------------------------------------------------------- */
+function vidAn(typ, fn) {
+    var video = document.getElementById("video");
+    if (!video) return;
+    if (!state.vidL) state.vidL = [];
+    video.addEventListener(typ, fn);
+    state.vidL.push({ typ: typ, fn: fn });
+}
+
+function vidListenerRaum() {
+    var video = document.getElementById("video");
+    if (state.vidL && video) {
+        state.vidL.forEach(function (e) {
+            try { video.removeEventListener(e.typ, e.fn); } catch (x) {}
+        });
+    }
+    state.vidL = [];
+    if (state.vidIv) { clearInterval(state.vidIv); state.vidIv = null; }
+    if (video) {
+        /* 1.5.214: Handler-Reste aus dem VOD-Zweig. Ohne das schrieb onpause
+           nach dem Wechsel zu Live die Live-Position als Resume des alten
+           Films und loeschte dessen Eintrag bei onended. */
+        video.ontimeupdate = null;
+        video.onpause = null;
+        video.onended = null;
+        video.onerror = null;
+    }
+}
+
 function playNativ(url, cb, video, aufHls) {
     state.engine = "native";
     video.src = url;
+    try { telNow("VOD-SRC " + cb.channelId + " " + (cb.kind || "")); } catch (e) {}
+    vidAn("loadedmetadata", function () {
+        if (state.currentPlayback !== cb) return;
+        try { telNow("VOD-META " + cb.channelId + " dur=" + Math.round(video.duration) + "s rs=" + video.readyState); } catch (e) {}
+    });
+    vidAn("playing", function () {
+        if (state.currentPlayback !== cb) return;
+        try { telNow("VOD-PLAY " + cb.channelId + " pos=" + Math.round(video.currentTime) + "s"); } catch (e) {}
+    });
     try { video.load && video.load(); } catch (e) {}
     var p = video.play(); if (p && p.catch) p.catch(function () {});
     if (!aufHls) return;
@@ -4713,23 +4826,28 @@ function playNativ(url, cb, video, aufHls) {
     function wechsel() {
         if (erledigt) return;
         erledigt = true;
+        /* 1.5.214: Nach dem Verlassen des Players darf hier kein Geister-
+           Stream mehr starten. Der 12-s-Timer feuerte bisher weiter und
+           oeffnete eine zweite Verbindung - bei max_connections=1 kappte
+           das den naechsten Stream. */
+        if (state.currentPlayback !== cb || state.currentView !== "view-player") return;
         video.pause();
         video.removeAttribute("src");
         try { video.load(); } catch (e) {}
         aufHls();
     }
     function fehlerFuer() { if (!erledigt && video.readyState < 2) wechsel(); }
-    video.addEventListener("error", fehlerFuer);
-    var iv = setInterval(function () {
-        if (erledigt) { clearInterval(iv); video.removeEventListener("error", fehlerFuer); return; }
+    vidAn("error", fehlerFuer);
+    state.vidIv = setInterval(function () {
+        if (erledigt || state.currentPlayback !== cb) { clearInterval(state.vidIv); state.vidIv = null; return; }
         if (video.readyState >= 2 || video.currentTime > 0.05) {
             /* nativ laeuft - Fallback bleibt aus */
             erledigt = true;
-            clearInterval(iv);
-            video.removeEventListener("error", fehlerFuer);
+            clearInterval(state.vidIv);
+            state.vidIv = null;
             return;
         }
-        if (Date.now() - t0 > 12000) { clearInterval(iv); wechsel(); }
+        if (Date.now() - t0 > 12000) { clearInterval(state.vidIv); state.vidIv = null; wechsel(); }
     }, 1000);
 }
 
@@ -4773,6 +4891,109 @@ function playHlsJs(url, cb, video) {
     });
 }
 
+/* ---------------------------------------------------------------------
+ *  VOD-Watchdog (1.5.210): Serien/Filme laufen nativ in der Hardware-
+ *  Pipeline. Fuer Live gibt es wdTick (Stillstand -> Neustart ans Live-
+ *  Ende), fuer VOD gab es nichts: reisst der Provider die Verbindung
+ *  oder verschluckt der Player einen Fehler, blieb schwarzes Bild stehen
+ *  und der TV schmiss die App. Hier: Stillstand/Error messen, Quell-URL
+ *  neu laden, auf die zuletzt gemerkte Position zuruecksetzen. Maximal
+ *  drei Heilungsversuche, dann zurueck zur Startseite.
+ * ------------------------------------------------------------------- */
+function stopVodWatch() {
+    if (!state.vodWatch) return;
+    clearInterval(state.vodWatch.timer);
+    if (state.vodWatch.errFn) {
+        try { document.getElementById("video").removeEventListener("error", state.vodWatch.errFn); } catch (e) {}
+    }
+    state.vodWatch = null;
+}
+
+function startVodWatch(cb) {
+    stopVodWatch();
+    var video = document.getElementById("video");
+    var w = state.vodWatch = { timer: null, errFn: null, meta: null };
+    var letzterPos = 0, stille = 0, heilungen = 0, amHeilen = false;
+    var startT = Date.now();
+    var heilen = function (grund) {
+        if (amHeilen || state.currentPlayback !== cb) return;
+        if (heilungen >= 3) {
+            telNow("VOD-AUS " + cb.channelId + " (" + grund + ")");
+            stopVodWatch();
+            show("view-home");
+            return;
+        }
+        heilungen++;
+        /* 1.5.214: Eskalation statt Dreimal-dasselbe. Bricht das MKV an
+           Offset X zusammen, fuhren die Heilungen X-3, X-6, X-9 an - also
+           dreimal in die Todeszone. Ab dem zweiten Versuch geht es von
+           vorne los, damit ueberhaupt eine Wiedergabe zustande kommt. */
+        var posS = 0;
+        if (heilungen === 1 && letzterPos > 10) posS = letzterPos - 3;
+        telNow("VOD-HEIL " + cb.channelId + " " + grund + " bei " + Math.round(posS) + "s #" + heilungen);
+        amHeilen = true;
+        letzterPos = posS;
+        if (w.meta) { try { video.removeEventListener("loadedmetadata", w.meta); } catch (eM1) {} w.meta = null; }
+        w.meta = function () {
+            /* 1.5.214: nur wenn DIESER Titel noch laeuft und die Laenge
+               bekannt ist - Seek in eine indexlose Datei (duration
+               Infinity/NaN) war der Standbild-Ausloeser. */
+            if (state.currentPlayback !== cb) return;
+            var d = video.duration;
+            if (isFinite(d) && d > 0 && posS < d - 2) {
+                try { video.currentTime = posS; } catch (eS) {}
+            }
+            video.play().catch(function () {});
+            setTimeout(function () { amHeilen = false; }, 5000);
+        };
+        video.addEventListener("loadedmetadata", w.meta, { once: true });
+        video.src = cb.url;
+        try { video.load(); } catch (e) {}
+        /* Notausstieg: feuert loadedmetadata nie (genau der Fall, in dem
+           geheilt wird), bliebe amHeilen fuer immer gesetzt. */
+        setTimeout(function () { if (amHeilen && state.currentPlayback === cb) amHeilen = false; }, 15000);
+    };
+    w.errFn = function () {
+        if (state.currentPlayback !== cb) return;
+        /* 1.5.214: Die Anlaufphase (8 s) schuetzt nur den normalen Start.
+           Danach ist ein Fehler bei readyState < 2 ein echter Startfehler -
+           bisher schwieg die App dann bis zum schwarzen Schirm. */
+        if (video.readyState < 2 && Date.now() - startT < 8000) return;
+        heilen("fehler");
+    };
+    video.addEventListener("error", w.errFn);
+    /* 1.5.211: Speicher entlasten, sobald der Player ruft - die verdeckten
+       Listen/Poster des Serienmenues bleiben in Tizen im RAM, waehrend die
+       Hardware-Pipeline ihr eigenes Puffer-Geld braucht (Hacken bis Hinflug).
+       show()->homeViewsFrisch() baut alles beim Zurueckkehren neu auf. */
+    setTimeout(function () {
+        if (state.currentPlayback === cb) { try { memCleanup(1); } catch (eM) {} }
+    }, 8000);
+    w.timer = setInterval(function () {
+        if (state.currentPlayback !== cb) { stopVodWatch(); return; }
+        if (video.ended || amHeilen) return;
+        /* 1.5.211: "Pausiert" ist auf Tizen-VOD kein Nutzerzustand - die App
+           hat keine Pause-Taste/-Taste. Steht das Video von sich aus (kappter
+           Seek in provider-seitige MKVs ohne Cues, abgewuergte Pipeline),
+           erst wieder abspielen, dann heilen. */
+        if (video.paused) {
+            stille += 3;
+            if (stille >= 6) {
+                stille = 0;
+                telNow("VOD-PAUSE " + cb.channelId + " bei " + Math.round(video.currentTime) + "s");
+                try {
+                    var pp = video.play();
+                    if (pp && pp.catch) pp.catch(function () { heilen("pausiert"); });
+                } catch (eP) { heilen("pausiert"); }
+            }
+            return;
+        }
+        if (video.currentTime > letzterPos + 0.5) { letzterPos = video.currentTime; stille = 0; return; }
+        stille += 3;
+        if (stille >= 15) { stille = 0; heilen("stillstand"); }
+    }, 3000);
+}
+
 function startPlayback() {
     var cb = state.currentPlayback;
     show("view-player");
@@ -4781,16 +5002,37 @@ function startPlayback() {
     video.controls = false;
 
     if (state.hls) { try { state.hls.destroy(); } catch (e) {} state.hls = null; }
+    /* 1.5.214: Erst alle Handler des vorherigen Titels abraeumen, dann
+       aufraeumen. Sonst stapelten sich Seeks und OSD-Handler ueber die
+       Wiedergaben hinweg (siehe vidListenerRaum oben). */
+    vidListenerRaum();
     /* Vorheriges natives Setup sauber ausraeumen */
-    video.pause();
+    try { video.pause(); } catch (e0) {}
     video.removeAttribute("src");
     try { video.load(); } catch (e) {}
+    try { video.playbackRate = 1; } catch (e1) {}
+    try { video.currentTime = 0; } catch (e2) {}
 
     var url = cb.url;
 
     if (cb.kind === "vod" && cb.startPosMs > 0) {
-        var doSeek = function () { video.currentTime = cb.startPosMs / 1000; };
-        video.addEventListener("loadedmetadata", doSeek, { once: true });
+        vidAn("loadedmetadata", function () {
+            if (state.currentPlayback !== cb) return;
+            /* 1.5.214: KEIN Seek in eine Datei ohne bekannte Laenge. Die
+               Provider-MKVs liefern duration = Infinity/NaN; ein Seek dorthin
+               liess das Bild stehen bzw. riss die App mit. */
+            var d = video.duration;
+            if (!isFinite(d) || d <= 0) {
+                try { telNow("VOD-SEEK-SKIP " + cb.channelId + " ohne Laenge"); } catch (e3) {}
+                return;
+            }
+            var ziel = cb.startPosMs / 1000;
+            if (ziel >= d - 5) return;
+            /* Resume-Seek in MKVs ohne Cues ist der heissveraechtige
+               Standbild-Crash - Marke setzt VOR der Tat. */
+            try { telNow("VOD-SEEK " + cb.channelId + " -> " + Math.round(ziel) + "s"); } catch (e) {}
+            try { video.currentTime = ziel; } catch (e4) {}
+        });
     }
 
     var istHls = /\.m3u8(\?|$)/.test(url);
@@ -4816,8 +5058,17 @@ function startPlayback() {
     }
 
     if (cb.kind === "vod") {
+        /* 1.5.211: ontimeupdate feuert mehrfach pro Sekunde. resumeSetzen
+           serialisierte bisher jedes Mal die komplette Resume-Karte und
+           schrieb synchron ins localStorage - auf TV-Hardware die
+          stoerendste Dauerlast waehrend der Wiedergabe (Hacken im Bild).
+           Speichern jetzt hoechstens alle 15 s; onpause/onended schreiben
+           weiterhin sofort, kein Fortschritt geht verloren. */
+        var letzterResumeSchreib = 0;
         video.ontimeupdate = function () {
-            if (video.currentTime > 5) {
+            var now = Date.now();
+            if (video.currentTime > 5 && now - letzterResumeSchreib > 15000) {
+                letzterResumeSchreib = now;
                 resumeSetzen(cb.channelId, Math.floor(video.currentTime * 1000), cb.title);
             }
             /* Abspann-Rueckfrage: 5 s vor Schluss fragen, statt stumm zur
@@ -4842,15 +5093,17 @@ function startPlayback() {
 
     var osd = document.getElementById("osd");
     if (osd) osd.classList.remove("hidden");
-    /* OSD beim Senderwechsel/Start einblenden, sobald das erste Videobild laeuft */
-    var videoStartOsd = function () {
+    /* OSD beim Senderwechsel/Start einblenden, sobald das erste Videobild laeuft.
+       1.5.214: nur noch EIN Ausloeser (vorher playing + loadedmetadata + direkt
+       = dreifacher Aufbau samt Ticker-Neustart). */
+    vidAn("playing", function () {
+        if (state.currentPlayback !== cb) return;
         showOsd(5000);
-    };
-    video.addEventListener("playing", videoStartOsd, { once: true });
-    video.addEventListener("loadedmetadata", videoStartOsd, { once: true });
+    });
     showOsd(5000);
     state.creditsShown = false;
-    if (cb.kind === "live") startWatchdog(); else stopWatchdog();
+    if (cb.kind === "live") { startWatchdog(); stopVodWatch(); }
+    else { stopWatchdog(); if (cb.kind === "vod") startVodWatch(cb); else stopVodWatch(); }
 }
 
 /* ---------------------------------------------------------------------
@@ -5253,7 +5506,7 @@ function pvStart(sid) {
     document.getElementById("pv-title").textContent = ch.name || "";
     document.getElementById("pv-epg").textContent = "Vorschau wird vorbereitet…";
     document.getElementById("pv-progress").style.width = "0%";
-    v.src = ch.__demoUrl || liveUrl(ch.stream_id, primaryProvider());
+    v.src = ch.__demoUrl || liveUrl(ch.stream_id, ch.__pi || 0);
     v.muted = true;
     var p = v.play(); if (p && p.catch) p.catch(function () {});
     var t0 = Date.now();
@@ -5759,16 +6012,30 @@ function qrwebAnzeigen() {
     });
 }
 
-/* Eingaben vom Handy abholen (nur wenn der Schalter an ist). */
+/* Eingaben vom Handy abholen (nur wenn der Schalter an ist).
+   1.5.214: Auf Tizen gibt es keinen lokalen Server auf :8080 (der Code sagt
+   das an anderer Stelle selbst). Der 2-s-Poller lief trotzdem endlos - auch
+   mitten in Filmen - und fragte dauerhaft einen toten Port. Jetzt: nur
+   starten, wenn ein Server existieren kann (Plattformweiche), nur solange
+   nichts laeuft, Backoff bei Fehlschlaegen und sauberes Beenden. */
+var qrPollFehler = 0;
+
 function qrwebPoll() {
     if (state.qrPoll) return;
+    /* webOS-Variante hatte einen lokalen Dienst; auf Tizen bewusst aus. */
+    if (typeof window.__qrwebServerMoeglich === "function" && !window.__qrwebServerMoeglich()) return;
+    if (window.tizen && !window.__qrwebServerMoeglich) return;
+    var takt = 2000;
     state.qrPoll = setInterval(function () {
-        if (!qrwebEin()) return;
+        if (!qrwebEin()) { clearInterval(state.qrPoll); state.qrPoll = null; return; }
+        /* Waehrend der Wiedergabe nicht ins Netz stossen. */
+        if (state.currentPlayback) return;
         try {
             var x = new XMLHttpRequest();
             x.open("GET", "http://127.0.0.1:8080/get", true);
             x.timeout = 2000;
             x.onload = function () {
+                qrPollFehler = 0;
                 if (x.status !== 200) return;
                 var d = null;
                 try { d = JSON.parse(x.responseText); } catch (e) { return; }
@@ -5776,9 +6043,15 @@ function qrwebPoll() {
                 state.qrLetzteTs = d.ts;
                 qrwebUebernehmen(d);
             };
+            x.onerror = x.ontimeout = function () {
+                /* Kein Server erreichbar: nach 3 Fehlversuchen aufhoeren,
+                   statt dauerhaft alle 2 s ins Leere zu fragen. */
+                qrPollFehler++;
+                if (qrPollFehler >= 3) { clearInterval(state.qrPoll); state.qrPoll = null; }
+            };
             x.send();
         } catch (e) { /* Server aus */ }
-    }, 2000);
+    }, takt);
 }
 
 function qrwebUebernehmen(d) {
@@ -6042,6 +6315,18 @@ function memCleanup(stufe) {
         var mg = state.memguard;
         if (mg.reloadTimer) clearTimeout(mg.reloadTimer);
         mg.reloadTimer = setTimeout(function () {
+            /* 1.5.212: Der EPG-Nachzug (mehrere MB XML) laeuft nie parallel
+               zur Wiedergabe - Netzstreit mit dem Stream war Hacken.
+               Im Player wird er um 60 s verschoben, bis einer haelt. */
+            if (state.currentView === "view-player") {
+                mg.reloadTimer = setTimeout(function () {
+                    if (!state.xmltv && state.currentView !== "view-player")
+                        loadXmltv().then(function () {
+                            if (state.tab === "epg" && state.currentView === "view-home") renderEpg();
+                        }).catch(function () {});
+                }, 60000);
+                return;
+            }
             if (!state.xmltv) loadXmltv().then(function () {
                 if (state.tab === "epg" && state.currentView === "view-home") renderEpg();
             }).catch(function () {});
@@ -6052,14 +6337,26 @@ function memCleanup(stufe) {
     state.memguard.stufe = stufe;
     var mg2 = state.memguard;
     mg2.letztePct = heapQuotePct();
-    mg2.letzteNodes = document.querySelectorAll("*").length;
+    try { mg2.letzteNodes = document.getElementsByTagName("*").length; } catch (eN) { mg2.letzteNodes = -1; }
     mg2.letzte = Date.now();
 }
 
 function memguardTick() {
+    /* 1.5.212: Player-Ruhephase - das querySelectorAll("*") selbst war alle
+       10 s ein schwerer Eingriff ins System, waehrend die Pipeline puffert.
+       Im Player nur den billigen Heap-Wert fuehren, DOM-Zahlen ruhen. */
+    if (state.currentView === "view-player") {
+        var mgp = state.memguard;
+        try { mgp.letztePct = heapQuotePct(); } catch (e) {}
+        if (mgp.letztePct >= MEM_KRITISCH_PCT) memCleanup(2);
+        return;
+    }
     var pct = heapQuotePct();
     var nodes = -1;
-    try { nodes = document.querySelectorAll("*").length; } catch (e) {}
+    /* 1.5.214: getElementsByTagName liefert eine LIVE-Collection - kein
+       NodeList-Aufbau ueber alle Knoten. Vorher lief alle 10 s ein
+       vollstaendiger DOM-Durchlauf nur fuer eine Zahl. */
+    try { nodes = document.getElementsByTagName("*").length; } catch (e) {}
     var mg = state.memguard;
     mg.letztePct = pct;
     mg.letzteNodes = nodes;
@@ -6121,11 +6418,18 @@ function memGuardStart() {
  *  lautlos neu gezeichnet (Fokus und Scrollposition bleiben erhalten).
  * ===================================================================== */
 
+/* 1.5.214: EINE geteilte Verbindung statt einer neuen pro Zugriff. Vorher
+   oeffnete jeder idbSet/idbHolen eine eigene Verbindung und schloss sie nie -
+   deleteDatabase lief deshalb in onblocked und der Knopf "Cache leeren"
+   meldete Erfolg, ohne etwas zu loeschen. */
+var idbDb = null;
+
 function idbKasse() {
+    if (idbDb) return Promise.resolve(idbDb);
     return new Promise(function (res, rej) {
         var rq = indexedDB.open("smartys-cache", 1);
         rq.onupgradeneeded = function () { rq.result.createObjectStore("kv"); };
-        rq.onsuccess = function () { res(rq.result); };
+        rq.onsuccess = function () { idbDb = rq.result; res(idbDb); };
         rq.onerror = function () { rej(rq.error); };
     });
 }
@@ -6192,11 +6496,15 @@ function cacheLaden() {
  *  kein echter Datenstrom laeuft.
  * ===================================================================== */
 
-var zapVor = { timer: null, xhr: null, sid: null };
+var zapVor = { timer: null, xhr: null, sid: null, notTimer: null };
 
 function zapPrefetchAbort() {
     if (zapVor.timer) { clearTimeout(zapVor.timer); zapVor.timer = null; }
+    if (zapVor.notTimer) { clearTimeout(zapVor.notTimer); zapVor.notTimer = null; }
     if (zapVor.xhr) { try { zapVor.xhr.abort(); } catch (e) {} zapVor.xhr = null; }
+    /* 1.5.214: Merker loeschen, sonst gilt der Sender nach einem Abbruch
+       fuer den Rest der Sitzung als "schon angewaehrmt". */
+    zapVor.sid = null;
 }
 
 function zapPrefetch(sid) {
@@ -6211,17 +6519,26 @@ function zapPrefetch(sid) {
     zapPrefetchAbort();
     zapVor.timer = setTimeout(function () {
         zapVor.timer = null;
+        /* 1.5.214: Bedingung im Callback erneut - zwischen Fokus und Timer
+           kann die Wiedergabe starten (OK direkt danach). Bisher lief der
+           Prefetch dann trotzdem und kappte den gerade gestarteten Stream. */
+        if (state.currentPlayback) return;
         zapVor.sid = String(sid);
         var x = new XMLHttpRequest();
         zapVor.xhr = x;
+        try { x.responseType = "arraybuffer"; } catch (e0) {}
+        x.timeout = 6000;
         x.onprogress = function () {
-            if (x.responseText && x.responseText.length > 300) {
+            /* 1.5.214: nicht responseText auswerten (materialisiert bei einem
+               Videostrom Binärdaten als String) - die geladenen Bytes genuegen. */
+            if (x.response && x.response.byteLength > 300) {
                 try { x.abort(); } catch (e) {}
                 zapVor.xhr = null;
             }
         };
         /* Nach 6 s aufraeumen, auch wenn der Server schlaeft. */
-        setTimeout(function () {
+        zapVor.notTimer = setTimeout(function () {
+            zapVor.notTimer = null;
             if (zapVor.xhr === x) { try { x.abort(); } catch (e) {} zapVor.xhr = null; }
         }, 6000);
         try { x.open("GET", ch.__demoUrl || liveUrl(ch.stream_id, ch.__pi || 0)); x.send(); } catch (e) {}
@@ -6240,6 +6557,12 @@ function htmlDecode(s) {
  * ===================================================================== */
 
 function init() {
+    /* 1.5.214: Sperre gegen Doppel-Init. Laeuft init zweimal (doppeltes
+       DOMContentLoaded, Seiten-Neuausfuehrung ohne Reload), wurden bisher
+       ALLE Tastenhandler ein zweites Mal gebunden - jede Taste doppelt
+       verarbeitet, jeder Sprung doppelt. */
+    if (state.__initDone) return;
+    state.__initDone = true;
     /* Identität EINMAL asynchron ermitteln (Plattform-APIs) — der komplette
      * App-Start (startFlow und damit alle Views) hängt daran, damit Pairing-
      * Anzeige/QR und die AAD-gebundene Entschlüsselung nie eine leere ID sehen. */
@@ -6260,6 +6583,11 @@ function init() {
                 jfAnmelden(base, user, pw).catch(function () {});
             } catch (e) {}
         }, 2500);
+    }).catch(function (eId) {
+        /* 1.5.214: Ohne diesen Zweig blieb bei einem Fehler der Identitaets-
+           ermittlung der Schirm schwarz - ohne Konsole am TV unsichtbar. */
+        try { telNow("INIT-ID-FEHLER " + (eId && eId.message ? eId.message : eId)); } catch (x) {}
+        try { startFlow(); } catch (x2) {}
     });
 
     document.getElementById("btn-pair").onclick = doPair;
@@ -6580,13 +6908,19 @@ function init() {
         state.vodMovies = []; state.vodCategories = [];
         state.seriesShows = []; state.seriesCategories = [];
         state.selectedSeriesCat = null; state.selectedMovieCat = null;
-        /* 2. IndexedDB leeren */
+        /* 2. IndexedDB leeren - 1.5.214: erst die geteilte Verbindung
+           schliessen, sonst blockiert das Loeschen und die alten Daten
+           landen beim naechsten Start wieder in der Liste. */
         function loescheIdb(cb2) {
             try {
+                if (idbDb) { try { idbDb.close(); } catch (eC) {} idbDb = null; }
                 var rq = indexedDB.deleteDatabase("smartys-cache");
-                rq.onsuccess = function () { cb2(); };
-                rq.onerror = function () { cb2(); };
-                rq.onblocked = function () { cb2(); };
+                var fertig = false;
+                var weiter = function () { if (fertig) return; fertig = true; cb2(); };
+                rq.onsuccess = weiter;
+                rq.onerror = weiter;
+                rq.onblocked = weiter;
+                setTimeout(weiter, 2500);
             } catch (e) { cb2(); }
         }
         loescheIdb(function () {
@@ -7523,6 +7857,7 @@ function init() {
 
 function stopPlayback() {
     stopWatchdog();
+    stopVodWatch();
     osdZu();
     state.queue = [];
     state.queueIdx = -1;
@@ -7531,14 +7866,30 @@ function stopPlayback() {
     if (hint) hint.classList.add("hidden");
     if (state.hls) { try { state.hls.destroy(); } catch (e) {} state.hls = null; }
     var video = document.getElementById("video");
-    video.pause();
-    video.removeAttribute("src");
-    video.load();
+    /* 1.5.214: Handler zuerst abmelden, dann Medien abbauen - und jeden
+       Schritt einzeln absichern. Wirft die Tizen-Pipeline (bei kaputten
+       Streams ueblich), blieben sonst currentPlayback und die Anbieter-
+       Sperre gesetzt und der naechste Start verhielt sich falsch. */
+    vidListenerRaum();
+    try { video.pause(); } catch (e1) {}
+    try { video.removeAttribute("src"); } catch (e2) {}
+    try { video.load(); } catch (e3) {}
+    try { video.playbackRate = 1; } catch (e4) {}
+    if (state.skipTimer) { clearTimeout(state.skipTimer); state.skipTimer = null; }
+    /* 1.5.214: Vorschau-Prefetch beenden - er hielt sonst bis zu 20-40 s
+       eine zweite Verbindung zum Anbieter offen. */
+    try { zapPrefetchAbort(); } catch (e5) {}
+    var vp0 = document.getElementById("view-player");
+    if (vp0) vp0.classList.remove("ui-visible");
     state.currentPlayback = null;
     /* Nachgeholtes EPG: jetzt ist der Anschluss wieder frei. */
     if (anbieterSperre.epgOffen) {
         anbieterSperre.epgOffen = false;
-        setTimeout(function () {
+        if (state.epgNachholTimer) { clearTimeout(state.epgNachholTimer); state.epgNachholTimer = null; }
+        state.epgNachholTimer = setTimeout(function () {
+            state.epgNachholTimer = null;
+            /* 1.5.214: Wenn inzwischen wieder etwas laeuft, nicht nachladen. */
+            if (state.currentPlayback) { anbieterSperre.epgOffen = true; return; }
             try {
                 loadXmltv().then(function () {
                     if (state.tab === "epg") renderEpg();
