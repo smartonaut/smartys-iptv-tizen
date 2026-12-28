@@ -80,7 +80,7 @@
 
 var PANEL = "https://panel.smartys.tech";
 var FAV_CAT = "__fav__";   /* Sonderwert fuer den Favoriten-Eintrag */
-var APP_VERSION = "1.5.215";
+var APP_VERSION = "1.5.216";
 
 /* Version dynamisch aus dem Paket lesen (config.xml) - nie wieder "1.5.61 webOS".
    Faellt bei Fehler auf APP_VERSION zurueck. */
@@ -1672,6 +1672,10 @@ function jfVodLaden() {
         }
         var info = document.getElementById("jf-info");
         if (info) info.textContent = filme.length + " Filme · " + serien.length + " Serien";
+        /* 1.5.216: Ladzeitpunkt merken - der Tab-Wechsel braucht ihn fuer die
+           TTL-Pruefung (Liste neu laden, wenn sie zu alt ist). */
+        state.jfZeit = Date.now();
+        if (typeof tel1 === "function") tel1("JF-LADEN Filme=" + filme.length + " Serien=" + serien.length);
         return filme.length + serien.length;
     }).catch(function (e) {
         var meld = document.getElementById("jf-msg2");
@@ -5866,7 +5870,15 @@ function activateTab(tab) {
     if ((tab === "movies" || tab === "series") && jfToken() && !state.jfNachladen) {
         var hatJfF = (state.vodMovies || []).some(function (m) { return m.__jf; });
         var hatJfS = (state.seriesShows || []).some(function (s) { return s.__jf; });
-        if ((tab === "movies" && !hatJfF) || (tab === "series" && !hatJfS)) {
+        /* 1.5.216: Tizen haelt die App wochenlang am Leben und jfVodLaden lief
+           bisher NUR beim App-Start (bzw. wenn die Liste ganz leer war).
+           Neuzugaenge in Jellyfin tauchten darum im TV-Player nie auf,
+           obwohl der Browser sie abspielte. Jetzt bei Tab-Wechsel nachladen,
+           wenn die Liste leer ist oder aelter als 5 Minuten (TTL). */
+        var jfAlter = state.jfZeit ? (Date.now() - state.jfZeit) : Infinity;
+        var jfVeraltet = jfAlter > 300000;
+        if ((tab === "movies" && (!hatJfF || jfVeraltet)) ||
+            (tab === "series" && (!hatJfS || jfVeraltet))) {
             state.jfNachladen = true;
             jfVodLaden().then(function () { state.jfNachladen = false; });
         }

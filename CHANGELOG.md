@@ -3,6 +3,21 @@
 Alle Fassungen im Überblick, neueste oben. Jede Fassung ist als `.wgt` auf
 player.smartys.tech (`/download/player_tizen`) ausgeliefert.
 
+## 1.5.216 — 28.12.2026
+
+**Jellyfin-Bibliothek aktualisiert sich jetzt von selbst.**
+
+Tizen hält die App wochenlang im Speicher, und `jfVodLaden()` lief bisher
+NUR beim App-Start (zusätzlich einmal, wenn die Liste komplett leer war).
+Neuzugänge in Jellyfin — z. B. „Die Tribute von Panem: Sunrise on the
+Reaping“ (28.12.) — tauchten darum im TV-Player nie auf, obwohl der Browser
+sie abspielte.
+
+Fix: `state.jfZeit` merkt den Zeitpunkt jedes erfolgreichen Ladens. Beim
+Wechsel auf den Filme-/Serien-Tab wird die Liste jetzt nachgeladen, wenn sie
+leer ist oder älter als 5 Minuten (TTL 300 s). Jeder Ladevorgang meldet sich
+zudem per Telemetrie (`JF-LADEN Filme=… Serien=…`, Listener `192.168.1.86:9999`).
+
 ## 1.5.215 — 26.12.2026
 
 **Diagnose-Blocker behoben: die App-Telemetrie war blind.**
